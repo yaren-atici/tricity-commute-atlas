@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tricity Commute Atlas</title>
+  <meta name="description" content="How late can you leave from any stop in Gdańsk, Gdynia and Sopot and still reach the main office parks or the beach by 08:30? Built from the public timetables of ZTM Gdańsk, ZKM Gdynia and SKM.">
+  <meta property="og:title" content="Tricity Commute Atlas">
+  <meta property="og:description" content="Travel times from every stop in Tricity to the office parks and the beach, from public timetables.">
+  <meta property="og:type" content="website">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@6.23.0/dist/maplibre-gl.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="wrap top-row">
+      <a class="brand" href="./">Tricity Commute Atlas</a>
+      <nav class="nav">
+        <a href="#data">Data</a>
+        <a href="terms.html">Terms</a>
+        <a href="privacy.html">Privacy</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="intro">
+      <h1>Arrive by 08:30. When do you have to leave?</h1>
+      <p>Pick a place, then click any stop on the map or search for one. The number is how many minutes before 08:30 you have to be at that stop, on a normal weekday, using buses, trams and SKM trains with short walks between stops.</p>
+    </section>
+
+    <section class="controls" aria-label="Destination and search">
+      <div class="dest" role="radiogroup" aria-label="Destination" id="dest-buttons"></div>
+      <div class="search">
+        <label for="search-input">Find a stop</label>
+        <input id="search-input" type="search" autocomplete="off" placeholder="For example Wrzeszcz or Grabówek" disabled>
+        <ul id="search-results" class="search-results" hidden></ul>
+      </div>
+    </section>
+
+    <section class="stats" id="stats" aria-live="polite">
+      <div class="stat"><span class="stat-label">Stops that make it</span><span class="stat-value skeleton" id="stat-count">0000</span></div>
+      <div class="stat"><span class="stat-label">Half of them need less than</span><span class="stat-value skeleton" id="stat-median">00 min</span></div>
+      <div class="stat"><span class="stat-label">Within 30 minutes</span><span class="stat-value skeleton" id="stat-30">0000</span></div>
+    </section>
+
+    <section class="layout">
+      <div class="map-box">
+        <div id="map" aria-label="Map of Tricity stops"></div>
+        <div class="legend" id="legend" aria-hidden="true"></div>
+      </div>
+
+      <aside class="panel" id="panel">
+        <div id="panel-empty">
+          <p class="panel-hint">No stop selected yet.</p>
+          <p class="muted">Click a dot on the map or use the search. Darker dots are faster.</p>
+        </div>
+        <div id="panel-stop" hidden>
+          <p class="muted" id="panel-operator"></p>
+          <h2 id="panel-name"></h2>
+          <p class="leave">Leave the stop by <strong id="panel-leave"></strong> to reach <span id="panel-dest"></span> at 08:30.</p>
+          <table class="times">
+            <caption>From this stop, arriving by 08:30</caption>
+            <thead><tr><th scope="col">Place</th><th scope="col">Minutes</th><th scope="col">Leave by</th></tr></thead>
+            <tbody id="panel-table"></tbody>
+          </table>
+        </div>
+        <p class="error" id="load-error" hidden>The travel times could not be loaded. Please reload the page.</p>
+      </aside>
+    </section>
+
+    <section class="about" id="data">
+      <h2>How it is made</h2>
+      <p>The timetables of the three operators are downloaded as GTFS files and cleaned in Databricks (bronze, silver and gold tables). For each stop the gold step works backwards from 08:30: it goes through every vehicle trip from the latest to the earliest and finds the latest moment you can be at the stop and still arrive in time. Changing vehicles needs 2 minutes, walking between stops is allowed up to 400 m and the last walk to the place up to 1.5 km.</p>
+      <p>The minutes include waiting. If the last good tram arrives at 08:05, the 25 minutes before 08:30 are counted too, because that is the time you really have to plan for.</p>
+      <p>Timetable of <span id="service-day">one weekday</span>, downloaded on <span id="downloaded">the date shown here after loading</span>. Delays, roadworks and holiday timetables are not included, so please check the operators before you travel.</p>
+
+      <h3>Data sources</h3>
+      <ul class="sources">
+        <li>Timetables of ZTM Gdańsk (Zarząd Transportu Miejskiego w Gdańsku), <a href="https://ckan.multimediagdansk.pl/dataset/c24aa637-3619-4dc2-a171-a23eec8f2172">Open Gdańsk data portal</a>, licence CC BY. Changed: converted into travel times.</li>
+        <li>Timetables of ZKM Gdynia (Zarząd Komunikacji Miejskiej w Gdyni), <a href="https://api.zdiz.gdynia.pl/pt/gtfs.zip">Gdynia open data</a>, licence CC BY. Changed: converted into travel times.</li>
+        <li>Timetables of PKP Szybka Kolej Miejska w Trójmieście Sp. z o.o., <a href="https://bip.skm.pkp.pl/otwarte-dane">bip.skm.pkp.pl/otwarte-dane</a>. Changed: converted into travel times.</li>
+        <li>Map: <a href="https://openfreemap.org">OpenFreeMap</a>, map data <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Map library: <a href="https://maplibre.org">MapLibre</a>.</li>
+      </ul>
+      <p class="muted">This is a student portfolio project by Yaren and is not connected to any of the operators. <a href="https://github.com/yaren-atici/tricity-commute-atlas">Source code on GitHub</a>.</p>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <div class="wrap foot-row">
+      <span>Tricity Commute Atlas</span>
+      <a href="terms.html">Terms of Service</a>
+      <a href="privacy.html">Privacy Policy</a>
+    </div>
+  </footer>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

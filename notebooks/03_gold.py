@@ -32,7 +32,7 @@ DESTINATIONS = [
     ("olivia_centre", "Olivia Centre, Oliwa", "office", 54.4037, 18.5706),
     ("gdynia_waterfront", "Gdynia Waterfront", "office", 54.52167, 18.54889),
     ("sopot_pier", "Sopot Pier", "beach", 54.447778, 18.576111),
-    ("brzezno_pier", "Brzezno Pier", "beach", 54.414108, 18.624922),
+    ("brzezno_pier", "Brzeźno Pier", "beach", 54.414108, 18.624922),
 ]
 
 # COMMAND ----------
