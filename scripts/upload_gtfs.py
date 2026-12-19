@@ -1,4 +1,4 @@
-# Downloads the public transport timetables (GTFS) of Gdansk and Gdynia
+# Downloads the public transport timetables (GTFS) of Gdansk, Gdynia and SKM
 # and uploads them to a Databricks volume.
 # Databricks Free Edition can't reach these sites, so GitHub Actions
 # downloads the files and sends them in.
@@ -13,6 +13,8 @@ from datetime import date
 FEEDS = {
     "ztm_gdansk": "https://ckan.multimediagdansk.pl/dataset/c24aa637-3619-4dc2-a171-a23eec8f2172/resource/30e783e4-2bec-4a7d-bb22-ee3e3b26ca96/download/gtfsgoogle.zip",
     "zkm_gdynia": "https://api.zdiz.gdynia.pl/pt/gtfs.zip",
+    # SKM asks to download it after 04:00, when the daily update is done
+    "skm_trojmiasto": "https://www.skm.pkp.pl/gtfs-mi-kpd.zip",
 }
 
 VOLUME = "/Volumes/workspace/commute_atlas/raw"
