@@ -95,7 +95,9 @@ for optional in ["location_type", "parent_station"]:
 
 stops = (bronze_stops
          .select(uid("feed", "stop_id").alias("stop_uid"),
-                 F.trim("stop_name").alias("stop_name"),
+                 # SKM writes some big stations in capitals (GDANSK WRZESZCZ), make them look like the rest
+                 F.when(F.trim("stop_name") == F.upper(F.trim("stop_name")), F.initcap(F.trim("stop_name")))
+                  .otherwise(F.trim("stop_name")).alias("stop_name"),
                  F.col("stop_lat").cast("double").alias("lat"),
                  F.col("stop_lon").cast("double").alias("lon"),
                  F.coalesce(F.col("location_type").cast("int"), F.lit(0)).alias("location_type"),
