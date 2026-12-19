@@ -40,20 +40,27 @@
 
     <section class="stats" id="stats" aria-live="polite">
       <div class="stat"><span class="stat-label">Stops that make it</span><span class="stat-value skeleton" id="stat-count">0000</span></div>
-      <div class="stat"><span class="stat-label">Half of them need less than</span><span class="stat-value skeleton" id="stat-median">00 min</span></div>
+      <div class="stat"><span class="stat-label">Median time</span><span class="stat-value skeleton" id="stat-median">00 min</span></div>
       <div class="stat"><span class="stat-label">Within 30 minutes</span><span class="stat-value skeleton" id="stat-30">0000</span></div>
     </section>
 
     <section class="layout">
-      <div class="map-box">
-        <div id="map" aria-label="Map of Tricity stops"></div>
-        <div class="legend" id="legend" aria-hidden="true"></div>
+      <div class="map-col">
+        <div class="map-box">
+          <div id="map" aria-label="Map of Tricity stops"></div>
+          <div class="legend" id="legend" aria-hidden="true"></div>
+          <div class="view" id="view-buttons" role="radiogroup" aria-label="Map view">
+            <button type="button" role="radio" data-view="3d">3D towers</button>
+            <button type="button" role="radio" data-view="stops">Stops</button>
+          </div>
+        </div>
+        <p class="map-status" id="map-status" aria-live="polite"></p>
       </div>
 
       <aside class="panel" id="panel">
         <div id="panel-empty">
           <p class="panel-hint">No stop selected yet.</p>
-          <p class="muted">Click a dot on the map or use the search. Darker dots are faster.</p>
+          <p class="muted">Click a tower or a stop on the map, or use the search. Drag with the right mouse button to turn the map.</p>
         </div>
         <div id="panel-stop" hidden>
           <p class="muted" id="panel-operator"></p>
