@@ -1,5 +1,6 @@
 /* one neutral hue for every gray, one accent: the sea */
 :root {
+  --pick: #e07a2e;
   --paper: #f6f4ef;
   --paper-2: #edeae2;
   --line: #d9d4c8;
@@ -260,4 +261,70 @@ a:hover { color: var(--sea); }
   .stat-value { font-size: 20px; }
   .legend-item { min-width: 34px; }
   .legend { font-size: 12px; right: 64px; }
+}
+
+/* info line under the place buttons */
+.dest-box { display: flex; flex-direction: column; gap: var(--s1); max-width: 760px; }
+.place-info { margin: 0; font-size: 15px; color: var(--ink); min-height: 24px; }
+
+/* color themes */
+.theme-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-bottom: var(--s2); }
+.theme-label { font-size: 14px; color: var(--ink-2); }
+.theme { display: flex; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.theme button {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  font: inherit;
+  font-size: 14px;
+  white-space: nowrap;
+  padding: 6px 12px;
+  border: 0;
+  background: var(--paper);
+  color: var(--ink);
+  cursor: pointer;
+  transition: background-color 180ms ease, color 180ms ease;
+}
+.theme button + button { border-left: 1px solid var(--line); }
+.theme button[aria-checked="true"] { background: var(--ink); color: var(--paper); }
+.chip { width: 28px; height: 10px; border-radius: 2px; }
+.chip-baltic { background: linear-gradient(90deg, #0b2545, #1f6f8b 40%, #9ccbbf 75%, #ece2c6); }
+.chip-sunrise { background: linear-gradient(90deg, #4a0f24, #b4372d 40%, #f0a865 75%, #f6dfbd); }
+.chip-forest { background: linear-gradient(90deg, #0f2e1d, #2f6a3e 40%, #9db98a 75%, #e2e5d4); }
+
+.map-key { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 13px; color: var(--ink-2); margin-left: auto; }
+.key-line { width: 18px; height: 3px; background: #2b2925; display: inline-block; }
+.key-ring { width: 10px; height: 10px; border: 2px solid #2b2925; border-radius: 50%; background: #f6f4ef; display: inline-block; }
+.key-wood { width: 12px; height: 12px; background: #cfe0c3; display: inline-block; }
+.key-sand { width: 12px; height: 12px; background: #efe2bf; display: inline-block; }
+
+/* fastest districts */
+.districts { margin-top: var(--s3); padding-top: var(--s3); border-top: 1px solid var(--line); }
+.districts h3 { font-size: 17px; margin: 0 0 4px; }
+.small { font-size: 14px; }
+.districts-list { list-style: none; margin: var(--s1) 0 0; padding: 0; }
+.districts-list button {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  width: 100%;
+  font: inherit;
+  text-align: left;
+  padding: var(--s1) 0;
+  border: 0;
+  border-bottom: 1px solid var(--paper-2);
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+}
+.districts-list button:hover .district-name { color: var(--sea-dark); text-decoration: underline; text-underline-offset: 3px; }
+.rank { width: 16px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.district-name { flex: 1; display: flex; flex-direction: column; }
+.district-city { font-size: 13px; color: var(--ink-3); }
+.district-time { font-weight: 600; font-variant-numeric: tabular-nums slashed-zero; white-space: nowrap; }
+
+.times tr.current td:first-child { color: var(--ink); text-decoration: underline; text-decoration-color: var(--pick); text-decoration-thickness: 2px; text-underline-offset: 4px; }
+
+@media (max-width: 900px) {
+  .map-key { margin-left: 0; }
 }

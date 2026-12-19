@@ -9,7 +9,7 @@
   <meta property="og:description" content="Travel times from every stop in Tricity to the office parks and the beach, from public timetables.">
   <meta property="og:type" content="website">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@6.23.0/dist/maplibre-gl.css">
-  <link rel="stylesheet" href="style.css?v=3">
+  <link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
   <header class="top">
@@ -30,7 +30,10 @@
     </section>
 
     <section class="controls" aria-label="Destination and search">
-      <div class="dest" role="radiogroup" aria-label="Destination" id="dest-buttons"></div>
+      <div class="dest-box">
+        <div class="dest" role="radiogroup" aria-label="Destination" id="dest-buttons"></div>
+        <p class="place-info"><span id="place-fact"></span> <span id="place-station" class="muted"></span></p>
+      </div>
       <div class="search">
         <label for="search-input">Find a stop</label>
         <input id="search-input" type="search" autocomplete="off" placeholder="For example Wrzeszcz or Grabówek" disabled>
@@ -43,6 +46,16 @@
       <div class="stat"><span class="stat-label">Median time</span><span class="stat-value skeleton" id="stat-median">00 min</span></div>
       <div class="stat"><span class="stat-label">Within 30 minutes</span><span class="stat-value skeleton" id="stat-30">0000</span></div>
     </section>
+
+    <div class="theme-row">
+      <span class="theme-label" id="theme-label">Colors</span>
+      <div class="theme" id="theme-buttons" role="radiogroup" aria-labelledby="theme-label">
+        <button type="button" role="radio" data-theme="baltic"><span class="chip chip-baltic" aria-hidden="true"></span>Baltic</button>
+        <button type="button" role="radio" data-theme="sunrise"><span class="chip chip-sunrise" aria-hidden="true"></span>Sunrise</button>
+        <button type="button" role="radio" data-theme="forest"><span class="chip chip-forest" aria-hidden="true"></span>Forest and sea</button>
+      </div>
+      <span class="map-key"><span class="key-line" aria-hidden="true"></span>Railway <span class="key-ring" aria-hidden="true"></span>SKM station <span class="key-wood" aria-hidden="true"></span>Forest <span class="key-sand" aria-hidden="true"></span>Beach</span>
+    </div>
 
     <section class="layout">
       <div class="map-col">
@@ -73,6 +86,12 @@
           </table>
         </div>
         <p class="error" id="load-error" hidden>The travel times could not be loaded. Please reload the page.</p>
+
+        <div class="districts">
+          <h3>Fastest districts to <span id="districts-dest">Olivia Centre</span></h3>
+          <p class="muted small">Typical time from the stops in each district. Click one to fly there.</p>
+          <ol class="districts-list" id="districts-list"></ol>
+        </div>
       </aside>
     </section>
 
@@ -87,7 +106,7 @@
         <li>Timetables of ZTM Gdańsk (Zarząd Transportu Miejskiego w Gdańsku), <a href="https://ckan.multimediagdansk.pl/dataset/c24aa637-3619-4dc2-a171-a23eec8f2172">Open Gdańsk data portal</a>, licence CC BY. Changed: converted into travel times.</li>
         <li>Timetables of ZKM Gdynia (Zarząd Komunikacji Miejskiej w Gdyni), <a href="https://api.zdiz.gdynia.pl/pt/gtfs.zip">Gdynia open data</a>, licence CC BY. Changed: converted into travel times.</li>
         <li>Timetables of PKP Szybka Kolej Miejska w Trójmieście Sp. z o.o., <a href="https://bip.skm.pkp.pl/otwarte-dane">bip.skm.pkp.pl/otwarte-dane</a>. Changed: converted into travel times.</li>
-        <li>Map: <a href="https://openfreemap.org">OpenFreeMap</a>, map data <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Map library: <a href="https://maplibre.org">MapLibre</a>.</li>
+        <li>Map: <a href="https://openfreemap.org">OpenFreeMap</a>, map data and district names <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL). Map library: <a href="https://maplibre.org">MapLibre</a>.</li>
       </ul>
       <p class="muted">This is a student portfolio project by Yaren and is not connected to any of the operators. <a href="https://github.com/yaren-atici/tricity-commute-atlas">Source code on GitHub</a>.</p>
     </section>
@@ -101,6 +120,6 @@
     </div>
   </footer>
 
-  <script type="module" src="app.js?v=3"></script>
+  <script type="module" src="app.js?v=4"></script>
 </body>
 </html>

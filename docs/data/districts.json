@@ -1,0 +1,341 @@
+{
+ "source": "OpenStreetMap contributors (ODbL), place points read from OpenFreeMap tiles",
+ "districts": [
+  {
+   "name": "Aniołki",
+   "city": "Gdańsk",
+   "lon": 18.6291,
+   "lat": 54.3665
+  },
+  {
+   "name": "Brzeźno",
+   "city": "Gdańsk",
+   "lon": 18.6373,
+   "lat": 54.4073
+  },
+  {
+   "name": "Brętowo",
+   "city": "Gdańsk",
+   "lon": 18.5677,
+   "lat": 54.3741
+  },
+  {
+   "name": "Chełm",
+   "city": "Gdańsk",
+   "lon": 18.6187,
+   "lat": 54.338
+  },
+  {
+   "name": "Jasień",
+   "city": "Gdańsk",
+   "lon": 18.56,
+   "lat": 54.3401
+  },
+  {
+   "name": "Kokoszki",
+   "city": "Gdańsk",
+   "lon": 18.4912,
+   "lat": 54.3548
+  },
+  {
+   "name": "Krakowiec - Górki Zachodnie",
+   "city": "Gdańsk",
+   "lon": 18.7541,
+   "lat": 54.358
+  },
+  {
+   "name": "Letnica",
+   "city": "Gdańsk",
+   "lon": 18.6484,
+   "lat": 54.3896
+  },
+  {
+   "name": "Matarnia",
+   "city": "Gdańsk",
+   "lon": 18.5084,
+   "lat": 54.3763
+  },
+  {
+   "name": "Młyniska",
+   "city": "Gdańsk",
+   "lon": 18.6331,
+   "lat": 54.3783
+  },
+  {
+   "name": "Nowy Port",
+   "city": "Gdańsk",
+   "lon": 18.6688,
+   "lat": 54.3999
+  },
+  {
+   "name": "Oliwa",
+   "city": "Gdańsk",
+   "lon": 18.5569,
+   "lat": 54.4088
+  },
+  {
+   "name": "Olszynka",
+   "city": "Gdańsk",
+   "lon": 18.6709,
+   "lat": 54.3366
+  },
+  {
+   "name": "Orunia - Święty Wojciech - Lipce",
+   "city": "Gdańsk",
+   "lon": 18.6293,
+   "lat": 54.3101
+  },
+  {
+   "name": "Orunia Górna - Gdańsk Południe",
+   "city": "Gdańsk",
+   "lon": 18.6083,
+   "lat": 54.3129
+  },
+  {
+   "name": "Osowa",
+   "city": "Gdańsk",
+   "lon": 18.4699,
+   "lat": 54.4301
+  },
+  {
+   "name": "Piecki-Migowo",
+   "city": "Gdańsk",
+   "lon": 18.5803,
+   "lat": 54.3578
+  },
+  {
+   "name": "Przeróbka",
+   "city": "Gdańsk",
+   "lon": 18.6836,
+   "lat": 54.3576
+  },
+  {
+   "name": "Przymorze Małe",
+   "city": "Gdańsk",
+   "lon": 18.5832,
+   "lat": 54.4092
+  },
+  {
+   "name": "Przymorze Wielkie",
+   "city": "Gdańsk",
+   "lon": 18.5983,
+   "lat": 54.4095
+  },
+  {
+   "name": "Rudniki",
+   "city": "Gdańsk",
+   "lon": 18.6983,
+   "lat": 54.35
+  },
+  {
+   "name": "Siedlce",
+   "city": "Gdańsk",
+   "lon": 18.6161,
+   "lat": 54.3487
+  },
+  {
+   "name": "Stogi",
+   "city": "Gdańsk",
+   "lon": 18.7128,
+   "lat": 54.3611
+  },
+  {
+   "name": "Strzyża",
+   "city": "Gdańsk",
+   "lon": 18.5829,
+   "lat": 54.3869
+  },
+  {
+   "name": "Suchanino",
+   "city": "Gdańsk",
+   "lon": 18.6072,
+   "lat": 54.3558
+  },
+  {
+   "name": "Ujeścisko - Łostowice",
+   "city": "Gdańsk",
+   "lon": 18.5844,
+   "lat": 54.331
+  },
+  {
+   "name": "VII Dwór",
+   "city": "Gdańsk",
+   "lon": 18.5712,
+   "lat": 54.3881
+  },
+  {
+   "name": "Wrzeszcz Dolny",
+   "city": "Gdańsk",
+   "lon": 18.6151,
+   "lat": 54.383
+  },
+  {
+   "name": "Wrzeszcz Górny",
+   "city": "Gdańsk",
+   "lon": 18.6073,
+   "lat": 54.3778
+  },
+  {
+   "name": "Wzgórze Mickiewicza",
+   "city": "Gdańsk",
+   "lon": 18.6083,
+   "lat": 54.3434
+  },
+  {
+   "name": "Zaspa-Młyniec",
+   "city": "Gdańsk",
+   "lon": 18.5974,
+   "lat": 54.392
+  },
+  {
+   "name": "Zaspa-Rozstaje",
+   "city": "Gdańsk",
+   "lon": 18.6074,
+   "lat": 54.3989
+  },
+  {
+   "name": "Śródmieście",
+   "city": "Gdańsk",
+   "lon": 18.6543,
+   "lat": 54.3502
+  },
+  {
+   "name": "Żabianka-Wejhera-Jelitkowo-Tysiąclecia",
+   "city": "Gdańsk",
+   "lon": 18.5831,
+   "lat": 54.4204
+  },
+  {
+   "name": "Babie Doły",
+   "city": "Gdynia",
+   "lon": 18.5394,
+   "lat": 54.5814
+  },
+  {
+   "name": "Chwarzno-Wiczlino",
+   "city": "Gdynia",
+   "lon": 18.4333,
+   "lat": 54.4984
+  },
+  {
+   "name": "Chylonia",
+   "city": "Gdynia",
+   "lon": 18.4632,
+   "lat": 54.5415
+  },
+  {
+   "name": "Cisowa",
+   "city": "Gdynia",
+   "lon": 18.4436,
+   "lat": 54.5486
+  },
+  {
+   "name": "Działki Leśne",
+   "city": "Gdynia",
+   "lon": 18.5267,
+   "lat": 54.5158
+  },
+  {
+   "name": "Dąbrowa",
+   "city": "Gdynia",
+   "lon": 18.4658,
+   "lat": 54.4739
+  },
+  {
+   "name": "Grabówek",
+   "city": "Gdynia",
+   "lon": 18.5091,
+   "lat": 54.5249
+  },
+  {
+   "name": "Kamienna Góra",
+   "city": "Gdynia",
+   "lon": 18.5469,
+   "lat": 54.5123
+  },
+  {
+   "name": "Karwiny",
+   "city": "Gdynia",
+   "lon": 18.4906,
+   "lat": 54.4734
+  },
+  {
+   "name": "Leszczynki",
+   "city": "Gdynia",
+   "lon": 18.4869,
+   "lat": 54.5322
+  },
+  {
+   "name": "Mały Kack",
+   "city": "Gdynia",
+   "lon": 18.5301,
+   "lat": 54.4808
+  },
+  {
+   "name": "Obłuże",
+   "city": "Gdynia",
+   "lon": 18.5086,
+   "lat": 54.5522
+  },
+  {
+   "name": "Oksywie",
+   "city": "Gdynia",
+   "lon": 18.5468,
+   "lat": 54.5492
+  },
+  {
+   "name": "Orłowo",
+   "city": "Gdynia",
+   "lon": 18.5528,
+   "lat": 54.4794
+  },
+  {
+   "name": "Pogórze",
+   "city": "Gdynia",
+   "lon": 18.485,
+   "lat": 54.5607
+  },
+  {
+   "name": "Pustki Cisowskie-Demptowo",
+   "city": "Gdynia",
+   "lon": 18.4541,
+   "lat": 54.5341
+  },
+  {
+   "name": "Redłowo",
+   "city": "Gdynia",
+   "lon": 18.5429,
+   "lat": 54.4929
+  },
+  {
+   "name": "Wielki Kack",
+   "city": "Gdynia",
+   "lon": 18.4946,
+   "lat": 54.4677
+  },
+  {
+   "name": "Witomino",
+   "city": "Gdynia",
+   "lon": 18.5092,
+   "lat": 54.4984
+  },
+  {
+   "name": "Wzgórze Świętego Maksymiliana",
+   "city": "Gdynia",
+   "lon": 18.5411,
+   "lat": 54.5036
+  },
+  {
+   "name": "Śródmieście",
+   "city": "Gdynia",
+   "lon": 18.5392,
+   "lat": 54.5197
+  },
+  {
+   "name": "Sopot",
+   "city": "Sopot",
+   "lon": 18.5685,
+   "lat": 54.4448
+  }
+ ]
+}

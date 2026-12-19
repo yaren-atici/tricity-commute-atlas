@@ -1,6 +1,7 @@
 import { Map, NavigationControl } from "https://cdn.jsdelivr.net/npm/maplibre-gl@6.23.0/dist/maplibre-gl.mjs";
 
 const DATA_URL = "data/travel_times.json";
+const DISTRICTS_URL = "data/districts.json";
 const ARRIVE_BY = 8 * 60 + 30; // 08:30 in minutes after midnight
 
 // short names for the buttons, the json has the long ones
@@ -17,18 +18,50 @@ const OPERATORS = {
   skm_trojmiasto: "SKM",
 };
 
-// minutes -> color, darker means faster
-const STEPS = [
-  { upTo: 15, color: "#1d1b17" },
-  { upTo: 30, color: "#3f3b33" },
-  { upTo: 45, color: "#6a6558" },
-  { upTo: 60, color: "#958f80" },
-  { upTo: 90, color: "#bdb7a8" },
-  { upTo: null, color: "#dcd7cb" },
-];
+// minute groups for the colors
+const STEPS = [15, 30, 45, 60, 90, null];
 
-const SEA = "#2f8fd0";
-const SEA_DEEP = "#0b6fb0";
+// three color themes, each goes from fast (first) to slow (last)
+const THEMES = {
+  baltic: {
+    label: "Baltic",
+    ramp: ["#0b2545", "#134074", "#1f6f8b", "#3f9ca6", "#9ccbbf", "#ece2c6"],
+    pick: "#e07a2e",
+    hover: "#f2b27a",
+    sea: "#2f8fd0",
+    seaDeep: "#0b6fb0",
+  },
+  sunrise: {
+    label: "Sunrise",
+    ramp: ["#4a0f24", "#7f1d2d", "#b4372d", "#dc6a2f", "#f0a865", "#f6dfbd"],
+    pick: "#0b6fb0",
+    hover: "#8fc1e6",
+    sea: "#3a8fcb",
+    seaDeep: "#0b5f99",
+  },
+  forest: {
+    label: "Forest and sea",
+    ramp: ["#0f2e1d", "#1c4a2e", "#2f6a3e", "#5b8a55", "#9db98a", "#e2e5d4"],
+    pick: "#0b6fb0",
+    hover: "#8fc1e6",
+    sea: "#2f8fd0",
+    seaDeep: "#0b6fb0",
+  },
+};
+
+// the land around the towers, the same for every theme
+const WOOD = "#cfe0c3";
+const PARK = "#d9e7cc";
+const SAND = "#efe2bf";
+const RAIL = "#2b2925";
+
+// short facts about the four places (sources: Wikipedia and the operators of the places)
+const FACTS = {
+  olivia_centre: "The biggest business park in northern Poland, with Olivia Star, the tallest building in the north.",
+  gdynia_waterfront: "New offices on the harbour, right next to Sea Towers.",
+  sopot_pier: "511.5 m long, the longest wooden pier in Europe.",
+  brzezno_pier: "A quieter 136 m pier on the Gdańsk beach.",
+};
 
 // the city is cut into squares of about 450 m for the 3D view
 const CELL_LAT = 0.004;
@@ -60,6 +93,14 @@ let mapReady = false;
 let hoveredStop = null;
 let hoveredCell = null;
 let animation = null;
+let districts = [];
+let theme = "baltic";
+try {
+  const saved = localStorage.getItem("atlas-theme");
+  if (saved && THEMES[saved]) theme = saved;
+} catch (err) {
+  // storage can be blocked, then we just use the default
+}
 
 // ---------- small helpers ----------
 
@@ -84,6 +125,13 @@ function destName(id) {
 // strip Polish letters so "grabowek" finds "Grabówek"
 function plain(text) {
   return text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ł/g, "l");
+}
+
+// metres between two points, good enough for a city
+function metres(lat1, lon1, lat2, lon2) {
+  const dy = (lat2 - lat1) * 111320;
+  const dx = (lon2 - lon1) * 111320 * Math.cos(lat1 * Math.PI / 180);
+  return Math.sqrt(dx * dx + dy * dy);
 }
 
 function towerHeight(minutes) {
@@ -121,6 +169,30 @@ async function loadData() {
   document.getElementById("service-day").textContent = "Wednesday " + data.service_day;
   document.getElementById("downloaded").textContent = data.downloaded;
   buildCells();
+
+  try {
+    const res = await fetch(DISTRICTS_URL);
+    if (res.ok) districts = (await res.json()).districts;
+  } catch (err) {
+    console.error(err);
+  }
+  giveStopsADistrict();
+}
+
+// every stop belongs to the closest district point (up to 2.5 km away)
+function giveStopsADistrict() {
+  for (const stop of Object.values(stops)) {
+    let best = null;
+    let bestDist = 2500;
+    for (const d of districts) {
+      const dist = metres(stop.lat, stop.lon, d.lat, d.lon);
+      if (dist < bestDist) {
+        bestDist = dist;
+        best = d;
+      }
+    }
+    stop.district = best;
+  }
 }
 
 // put every stop in its square and keep the fastest time per place
@@ -250,12 +322,14 @@ function drawLegend() {
   const legend = document.getElementById("legend");
   let html = '<div class="legend-title">Minutes before 08:30</div><div class="legend-row">';
   let from = 0;
-  for (const step of STEPS) {
-    const text = step.upTo === null ? from + "+" : from + "-" + step.upTo;
-    html += '<div class="legend-item"><span class="legend-swatch" style="background:' + step.color + '"></span><span>' + text + "</span></div>";
-    from = step.upTo;
+  const ramp = THEMES[theme].ramp;
+  for (let i = 0; i < STEPS.length; i++) {
+    const upTo = STEPS[i];
+    const text = upTo === null ? from + "+" : from + "-" + upTo;
+    html += '<div class="legend-item"><span class="legend-swatch" style="background:' + ramp[i] + '"></span><span>' + text + "</span></div>";
+    from = upTo;
   }
-  html += '</div><div class="legend-note" id="legend-note">Taller and darker means faster</div>';
+  html += '</div><div class="legend-note" id="legend-note">' + (view === "3d" ? "Taller and darker means faster" : "Darker dots are faster") + "</div>";
   legend.innerHTML = html;
 }
 
@@ -305,40 +379,166 @@ function drawPanel() {
   }
 }
 
+// one line about the chosen place: a fact, the closest SKM station and how many stops are quick
+function drawPlaceInfo() {
+  const place = destinations.find((d) => d.id === current);
+  let station = null;
+  let stationDist = Infinity;
+  for (const stop of Object.values(stops)) {
+    if (stop.operator !== "SKM") continue;
+    const dist = metres(place.lat, place.lon, stop.lat, stop.lon);
+    if (dist < stationDist) {
+      stationDist = dist;
+      station = stop;
+    }
+  }
+  const walk = Math.round(stationDist * 1.3 / 1.25 / 60);
+  document.getElementById("place-fact").textContent = FACTS[current] || "";
+  document.getElementById("place-station").textContent = station
+    ? "Closest SKM station: " + station.name + ", about " + walk + " min on foot."
+    : "";
+}
+
+// districts with the shortest typical time (median of their stops)
+function drawDistricts() {
+  const byName = {};
+  for (const stop of Object.values(stops)) {
+    const minutes = stop.times[current];
+    if (!stop.district || minutes === undefined) continue;
+    const key = stop.district.city + " " + stop.district.name;
+    if (!byName[key]) byName[key] = { district: stop.district, minutes: [] };
+    byName[key].minutes.push(minutes);
+  }
+  const ranked = Object.values(byName)
+    .filter((d) => d.minutes.length >= 3) // too few stops says nothing
+    .map((d) => ({ district: d.district, median: median(d.minutes), count: d.minutes.length }))
+    .sort((a, b) => a.median - b.median)
+    .slice(0, 5);
+
+  document.getElementById("districts-dest").textContent = destName(current);
+  const list = document.getElementById("districts-list");
+  list.innerHTML = "";
+  ranked.forEach((item, i) => {
+    const li = document.createElement("li");
+    const button = document.createElement("button");
+    button.type = "button";
+    const rank = document.createElement("span");
+    rank.className = "rank";
+    rank.textContent = i + 1;
+    const name = document.createElement("span");
+    name.className = "district-name";
+    name.textContent = item.district.name;
+    const city = document.createElement("span");
+    city.className = "district-city";
+    city.textContent = item.district.city;
+    name.appendChild(city);
+    const time = document.createElement("span");
+    time.className = "district-time";
+    time.textContent = Math.round(item.median) + " min";
+    button.append(rank, name, time);
+    button.addEventListener("click", () => flyToDistrict(item.district));
+    li.appendChild(button);
+    list.appendChild(li);
+  });
+}
+
+function drawThemeButtons() {
+  for (const button of document.querySelectorAll("#theme-buttons button")) {
+    button.setAttribute("aria-checked", button.dataset.theme === theme ? "true" : "false");
+  }
+  document.documentElement.style.setProperty("--pick", THEMES[theme].pick);
+}
+
 // ---------- map ----------
 
 function colorExpression(valueExpr) {
-  const expr = ["step", valueExpr, STEPS[0].color];
+  const ramp = THEMES[theme].ramp;
+  const expr = ["step", valueExpr, ramp[0]];
   for (let i = 0; i < STEPS.length - 1; i++) {
-    expr.push(STEPS[i].upTo, STEPS[i + 1].color);
+    expr.push(STEPS[i], ramp[i + 1]);
   }
   return expr;
 }
 
+// towers get lower when you zoom in, so you can look between them
+function byZoom(expr) {
+  return ["interpolate", ["linear"], ["zoom"], 11, expr, 13, ["*", expr, 0.25], 15, ["*", expr, 0.06]];
+}
+
 // height while moving from one place to another: from * (1 - t) + to * t
 function heightExpression(from, to, t) {
-  return ["+", ["*", ["get", "h_" + from], 1 - t], ["*", ["get", "h_" + to], t]];
+  return byZoom(["+", ["*", ["get", "h_" + from], 1 - t], ["*", ["get", "h_" + to], t]]);
 }
 
 function cellColor(dest) {
   return [
     "case",
-    ["boolean", ["feature-state", "selected"], false], SEA_DEEP,
-    ["boolean", ["feature-state", "hover"], false], "#8fc1e6",
+    ["boolean", ["feature-state", "selected"], false], THEMES[theme].pick,
+    ["boolean", ["feature-state", "hover"], false], THEMES[theme].hover,
     colorExpression(["get", "m_" + dest]),
   ];
 }
 
-function makeSeaBright() {
-  // the sea is the only color on the page, so make it stand out
-  if (map.getLayer("water")) map.setPaintProperty("water", "fill-color", SEA);
-  if (map.getLayer("waterway")) map.setPaintProperty("waterway", "line-color", SEA);
+function paintSea() {
+  const t = THEMES[theme];
+  if (map.getLayer("water")) map.setPaintProperty("water", "fill-color", t.sea);
+  if (map.getLayer("waterway")) map.setPaintProperty("waterway", "line-color", t.sea);
   for (const id of ["water_name_point_label", "water_name_line_label", "waterway_line_label"]) {
     if (map.getLayer(id)) {
       map.setPaintProperty(id, "text-color", "#eaf4fb");
-      map.setPaintProperty(id, "text-halo-color", SEA_DEEP);
+      map.setPaintProperty(id, "text-halo-color", t.seaDeep);
     }
   }
+}
+
+// forests green, parks a lighter green, beaches sand, so the shape of the city shows
+function paintLand() {
+  if (map.getLayer("landcover_wood")) {
+    map.setPaintProperty("landcover_wood", "fill-color", WOOD);
+    map.setPaintProperty("landcover_wood", "fill-opacity", 1);
+  }
+  if (map.getLayer("park")) {
+    map.setPaintProperty("park", "fill-color", PARK);
+    map.setPaintProperty("park", "fill-opacity", 1);
+  }
+  if (map.getSource("openmaptiles")) {
+    map.addLayer({
+      id: "sand",
+      type: "fill",
+      source: "openmaptiles",
+      "source-layer": "landcover",
+      filter: ["==", ["get", "class"], "sand"],
+      paint: { "fill-color": SAND },
+    }, map.getLayer("water") ? "water" : undefined);
+  }
+}
+
+// train lines on top of the base map, SKM stations as white rings
+function addRail() {
+  if (!map.getSource("openmaptiles")) return;
+  const railFilter = ["all", ["==", ["get", "class"], "rail"], ["!", ["has", "service"]]];
+  map.addLayer({
+    id: "rail-casing",
+    type: "line",
+    source: "openmaptiles",
+    "source-layer": "transportation",
+    filter: railFilter,
+    paint: {
+      "line-color": "#f6f4ef",
+      "line-width": ["interpolate", ["linear"], ["zoom"], 9, 2.5, 14, 6],
+    },
+  });
+  map.addLayer({
+    id: "rail",
+    type: "line",
+    source: "openmaptiles",
+    "source-layer": "transportation",
+    filter: railFilter,
+    paint: {
+      "line-color": RAIL,
+      "line-width": ["interpolate", ["linear"], ["zoom"], 9, 1, 14, 3],
+    },
+  });
 }
 
 function addBuildings() {
@@ -376,7 +576,9 @@ function startMap() {
   map.addControl(new NavigationControl({ visualizePitch: true }), "top-right");
 
   map.on("load", () => {
-    makeSeaBright();
+    paintSea();
+    paintLand();
+    addRail();
     addBuildings();
 
     map.addSource("cells", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
@@ -387,7 +589,7 @@ function startMap() {
       paint: {
         "fill-extrusion-color": cellColor(current),
         "fill-extrusion-height": 0,
-        "fill-extrusion-opacity": 0.92,
+        "fill-extrusion-opacity": ["interpolate", ["linear"], ["zoom"], 12, 0.92, 15, 0.6],
         "fill-extrusion-vertical-gradient": true,
       },
     });
@@ -408,7 +610,7 @@ function startMap() {
         ],
         "circle-radius-transition": { duration: 200 },
         "circle-stroke-width": ["case", ["boolean", ["feature-state", "hover"], false], 2, 0.5],
-        "circle-stroke-color": ["case", ["boolean", ["feature-state", "hover"], false], SEA_DEEP, "#f6f4ef"],
+        "circle-stroke-color": ["case", ["boolean", ["feature-state", "hover"], false], THEMES[theme].pick, "#f6f4ef"],
       },
     });
     map.addLayer({
@@ -421,7 +623,44 @@ function startMap() {
         "circle-radius": ["interpolate", ["linear"], ["zoom"], 9, 6, 15, 11],
         "circle-color": "rgba(0,0,0,0)",
         "circle-stroke-width": 3,
-        "circle-stroke-color": SEA_DEEP,
+        "circle-stroke-color": THEMES[theme].pick,
+      },
+    });
+
+    map.addSource("stations", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+    map.addLayer({
+      id: "stations",
+      type: "circle",
+      source: "stations",
+      paint: {
+        "circle-radius": ["interpolate", ["linear"], ["zoom"], 9, 2.5, 14, 6],
+        "circle-color": "#f6f4ef",
+        "circle-stroke-color": RAIL,
+        "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 9, 1.2, 14, 2.5],
+        "circle-pitch-alignment": "map",
+      },
+    });
+
+    map.addSource("districts", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+    map.addLayer({
+      id: "districts",
+      type: "symbol",
+      source: "districts",
+      minzoom: 10.3,
+      layout: {
+        "text-field": ["get", "name"],
+        "text-font": ["Noto Sans Regular"],
+        "text-size": ["interpolate", ["linear"], ["zoom"], 10.3, 10, 13, 14],
+        "text-transform": "uppercase",
+        "text-letter-spacing": 0.08,
+        "text-max-width": 8,
+        "text-padding": 4,
+      },
+      paint: {
+        "text-color": "#3b3833",
+        "text-halo-color": "rgba(246, 244, 239, 0.9)",
+        "text-halo-width": 1.6,
+        "text-opacity": ["interpolate", ["linear"], ["zoom"], 10.3, 0, 10.8, 1],
       },
     });
 
@@ -432,9 +671,9 @@ function startMap() {
       source: "places",
       paint: {
         "circle-radius": ["case", ["get", "active"], 9, 6],
-        "circle-color": ["case", ["get", "active"], SEA_DEEP, "#f6f4ef"],
+        "circle-color": ["case", ["get", "active"], THEMES[theme].seaDeep, "#f6f4ef"],
         "circle-stroke-width": 2,
-        "circle-stroke-color": SEA_DEEP,
+        "circle-stroke-color": THEMES[theme].seaDeep,
         "circle-pitch-alignment": "map",
       },
     });
@@ -540,7 +779,7 @@ function animateTowers(from, to, duration, done) {
     const k = easeInOut(t);
     if (from === null) {
       // first time: rise from the ground
-      map.setPaintProperty("cells", "fill-extrusion-height", ["*", ["get", "h_" + to], k]);
+      map.setPaintProperty("cells", "fill-extrusion-height", byZoom(["*", ["get", "h_" + to], k]));
     } else {
       map.setPaintProperty("cells", "fill-extrusion-height", heightExpression(from, to, k));
     }
@@ -584,7 +823,29 @@ function refreshMap() {
   hoveredStop = null;
 }
 
+function stationsAsGeoJSON() {
+  const features = [];
+  for (const stop of Object.values(stops)) {
+    if (stop.operator !== "SKM") continue;
+    features.push({ type: "Feature", geometry: { type: "Point", coordinates: [stop.lon, stop.lat] }, properties: { name: stop.name } });
+  }
+  return { type: "FeatureCollection", features: features };
+}
+
+function districtsAsGeoJSON() {
+  return {
+    type: "FeatureCollection",
+    features: districts.map((d) => ({
+      type: "Feature",
+      geometry: { type: "Point", coordinates: [d.lon, d.lat] },
+      properties: { name: d.name },
+    })),
+  };
+}
+
 function firstShow() {
+  map.getSource("stations").setData(stationsAsGeoJSON());
+  map.getSource("districts").setData(districtsAsGeoJSON());
   map.getSource("cells").setData(cellsAsGeoJSON());
   refreshMap();
   showView();
@@ -601,10 +862,42 @@ function chooseDestination(id) {
   drawButtons();
   drawStats();
   drawPanel();
+  drawPlaceInfo();
+  drawDistricts();
   if (!mapReady) return;
   refreshMap();
   moveCamera(id, false);
   animateTowers(from, id, 1400);
+}
+
+function chooseTheme(name) {
+  if (name === theme) return;
+  theme = name;
+  try {
+    localStorage.setItem("atlas-theme", name);
+  } catch (err) {
+    // not saved, no problem
+  }
+  drawThemeButtons();
+  drawLegend();
+  if (!mapReady) return;
+  const t = THEMES[theme];
+  paintSea();
+  map.setPaintProperty("cells", "fill-extrusion-color", cellColor(current));
+  map.setPaintProperty("stops", "circle-color", colorExpression(["get", "minutes"]));
+  map.setPaintProperty("stops", "circle-stroke-color", ["case", ["boolean", ["feature-state", "hover"], false], t.pick, "#f6f4ef"]);
+  map.setPaintProperty("stop-selected", "circle-stroke-color", t.pick);
+  map.setPaintProperty("places", "circle-color", ["case", ["get", "active"], t.seaDeep, "#f6f4ef"]);
+  map.setPaintProperty("places", "circle-stroke-color", t.seaDeep);
+}
+
+function flyToDistrict(d) {
+  const target = { center: [d.lon, d.lat], zoom: 13, pitch: view === "3d" ? 55 : 0 };
+  if (calmMotion || !mapReady) {
+    if (mapReady) map.jumpTo(target);
+    return;
+  }
+  map.flyTo({ ...target, duration: 1600 });
 }
 
 function chooseView(v) {
@@ -688,8 +981,12 @@ function setupSearch() {
 async function start() {
   drawLegend();
   drawViewButtons();
+  drawThemeButtons();
   for (const button of document.querySelectorAll("#view-buttons button")) {
     button.addEventListener("click", () => chooseView(button.dataset.view));
+  }
+  for (const button of document.querySelectorAll("#theme-buttons button")) {
+    button.addEventListener("click", () => chooseTheme(button.dataset.theme));
   }
   startMap();
   try {
@@ -702,6 +999,8 @@ async function start() {
   }
   drawButtons();
   drawStats();
+  drawPlaceInfo();
+  drawDistricts();
   setupSearch();
   if (mapReady) firstShow();
   else map.once("load", firstShow);
