@@ -1,0 +1,160 @@
+# Databricks notebook source
+# MAGIC %md
+# MAGIC # 02 Silver
+# MAGIC Cleans the bronze tables and joins the three operators into one network:
+# MAGIC - ids get the operator name in front (stop 1 in Gdansk and stop 1 in Gdynia are different stops)
+# MAGIC - coordinates become numbers, times become seconds after midnight (GTFS allows 25:10:00 for late trips)
+# MAGIC - only trips that run on one normal weekday are kept, the same day for all three operators
+# MAGIC
+# MAGIC Data quality checks run at the end and stop the notebook if something looks wrong.
+
+# COMMAND ----------
+
+from datetime import date, datetime, timedelta
+from pyspark.sql import functions as F
+
+SCHEMA = "workspace.commute_atlas"
+
+# rough box around Tricity and the towns SKM and the buses reach (Lebork, Tczew),
+# a stop outside it means a broken coordinate
+MIN_LAT, MAX_LAT = 53.9, 54.9
+MIN_LON, MAX_LON = 17.5, 19.2
+
+
+def uid(feed_col, id_col):
+    return F.concat_ws(":", F.col(feed_col), F.trim(F.col(id_col)))
+
+
+def to_seconds(col_name):
+    # "6:05:00" or "25:10:00" -> seconds after midnight
+    parts = F.split(F.trim(F.col(col_name)), ":")
+    return (parts.getItem(0).cast("int") * 3600
+            + parts.getItem(1).cast("int") * 60
+            + parts.getItem(2).cast("int"))
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC ## Pick the day
+# MAGIC The first Wednesday after the newest download on which all three operators have trips.
+
+# COMMAND ----------
+
+calendar = spark.table(SCHEMA + ".bronze_calendar")
+calendar_dates = spark.table(SCHEMA + ".bronze_calendar_dates")
+bronze_trips = spark.table(SCHEMA + ".bronze_trips")
+feeds = [r.feed for r in bronze_trips.select("feed").distinct().collect()]
+
+
+def services_on(day):
+    # services from calendar.txt that run on this weekday and date range
+    weekday = day.strftime("%A").lower()
+    day_str = day.strftime("%Y%m%d")
+    regular = (calendar
+               .where((F.col("start_date") <= day_str) & (F.col("end_date") >= day_str))
+               .where(F.col(weekday) == "1")
+               .select("feed", "service_id"))
+    # exceptions: 1 = added on this date, 2 = removed on this date
+    added = (calendar_dates.where((F.col("date") == day_str) & (F.col("exception_type") == "1"))
+             .select("feed", "service_id"))
+    removed = (calendar_dates.where((F.col("date") == day_str) & (F.col("exception_type") == "2"))
+               .select("feed", "service_id"))
+    return regular.union(added).distinct().join(removed, ["feed", "service_id"], "left_anti")
+
+
+newest = max(r.snapshot_date for r in bronze_trips.select("snapshot_date").distinct().collect())
+day = datetime.strptime(newest, "%Y-%m-%d").date() + timedelta(days=1)
+chosen = None
+for _ in range(28):
+    if day.weekday() == 2:
+        # an operator counts only if it has real trips on that day, not just a calendar entry
+        running = set(r.feed for r in bronze_trips.join(services_on(day), ["feed", "service_id"])
+                      .select("feed").distinct().collect())
+        if all(f in running for f in feeds):
+            chosen = day
+            break
+    day = day + timedelta(days=1)
+
+if chosen is None:
+    raise Exception("no Wednesday in the next 4 weeks where all operators run")
+print("service day:", chosen)
+services = services_on(chosen)
+
+# COMMAND ----------
+
+bronze_stops = spark.table(SCHEMA + ".bronze_stops")
+# not every operator fills these two optional columns
+for optional in ["location_type", "parent_station"]:
+    if optional not in bronze_stops.columns:
+        bronze_stops = bronze_stops.withColumn(optional, F.lit(None).cast("string"))
+
+stops = (bronze_stops
+         .select(uid("feed", "stop_id").alias("stop_uid"),
+                 F.trim("stop_name").alias("stop_name"),
+                 F.col("stop_lat").cast("double").alias("lat"),
+                 F.col("stop_lon").cast("double").alias("lon"),
+                 F.coalesce(F.col("location_type").cast("int"), F.lit(0)).alias("location_type"),
+                 F.when(F.trim("parent_station") != "", uid("feed", "parent_station")).alias("parent_uid"),
+                 "feed", "snapshot_date"))
+
+routes = (spark.table(SCHEMA + ".bronze_routes")
+          .select(uid("feed", "route_id").alias("route_uid"),
+                  F.trim("route_short_name").alias("route_name"),
+                  F.col("route_type").cast("int").alias("route_type"),
+                  "feed"))
+
+trips = (spark.table(SCHEMA + ".bronze_trips")
+         .join(services, ["feed", "service_id"])
+         .select(uid("feed", "trip_id").alias("trip_uid"),
+                 uid("feed", "route_id").alias("route_uid"),
+                 "feed"))
+
+stop_times = (spark.table(SCHEMA + ".bronze_stop_times")
+              .select(uid("feed", "trip_id").alias("trip_uid"),
+                      uid("feed", "stop_id").alias("stop_uid"),
+                      F.col("stop_sequence").cast("int").alias("stop_sequence"),
+                      to_seconds("arrival_time").alias("arrival_sec"),
+                      to_seconds("departure_time").alias("departure_sec"))
+              .join(trips.select("trip_uid"), "trip_uid"))
+
+# COMMAND ----------
+
+stops.write.mode("overwrite").option("overwriteSchema", True).saveAsTable(SCHEMA + ".silver_stops")
+routes.write.mode("overwrite").option("overwriteSchema", True).saveAsTable(SCHEMA + ".silver_routes")
+trips.write.mode("overwrite").option("overwriteSchema", True).saveAsTable(SCHEMA + ".silver_trips")
+stop_times.write.mode("overwrite").option("overwriteSchema", True).saveAsTable(SCHEMA + ".silver_stop_times")
+spark.createDataFrame([(str(chosen),)], "service_day string") \
+    .write.mode("overwrite").saveAsTable(SCHEMA + ".silver_service_day")
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC ## Data quality checks
+
+# COMMAND ----------
+
+stops = spark.table(SCHEMA + ".silver_stops")
+stop_times = spark.table(SCHEMA + ".silver_stop_times")
+trips = spark.table(SCHEMA + ".silver_trips")
+
+checks = {
+    "stops without coordinates": stops.where(F.col("lat").isNull() | F.col("lon").isNull()).count(),
+    "stops outside Tricity box": stops.where((F.col("lat") < MIN_LAT) | (F.col("lat") > MAX_LAT)
+                                             | (F.col("lon") < MIN_LON) | (F.col("lon") > MAX_LON)).count(),
+    "duplicate stop ids": stops.count() - stops.select("stop_uid").distinct().count(),
+    "stop times with a broken time": stop_times.where(F.col("arrival_sec").isNull() | F.col("departure_sec").isNull()).count(),
+    "stop times at an unknown stop": stop_times.join(stops, "stop_uid", "left_anti").count(),
+    "departures before arrivals": stop_times.where(F.col("departure_sec") < F.col("arrival_sec")).count(),
+}
+for name, value in checks.items():
+    print(name.ljust(32), value)
+
+print()
+print("trips on", chosen)
+trips.groupBy("feed").count().orderBy("feed").show()
+print("stops by type (0 = stop or platform, 1 = station)")
+stops.groupBy("feed", "location_type").count().orderBy("feed", "location_type").show()
+
+problems = [name for name, value in checks.items() if value > 0]
+if problems:
+    raise Exception("data quality checks failed: " + ", ".join(problems))
