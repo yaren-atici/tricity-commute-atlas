@@ -25,7 +25,7 @@ BOARD_BUFFER = 120                  # be at the stop 2 minutes before you get on
 WALK_SPEED = 1.25                   # metres per second, about 4.5 km/h
 DETOUR = 1.3                        # streets are not straight lines
 MAX_WALK_BETWEEN_STOPS = 400        # metres
-MAX_WALK_TO_DESTINATION = 700       # metres
+MAX_WALK_TO_DESTINATION = 1500      # metres, if walking all the way is faster than a bus, walking wins
 
 # coordinates checked against Wikipedia and other sources (see README)
 DESTINATIONS = [
