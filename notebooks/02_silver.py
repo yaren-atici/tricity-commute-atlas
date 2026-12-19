@@ -15,10 +15,15 @@ from pyspark.sql import functions as F
 
 SCHEMA = "workspace.commute_atlas"
 
-# rough box around Tricity and the towns SKM and the buses reach (Lebork, Tczew),
-# a stop outside it means a broken coordinate
-MIN_LAT, MAX_LAT = 53.9, 54.9
-MIN_LON, MAX_LON = 17.5, 19.2
+# a stop outside Poland means a broken coordinate (for example 0, 0)
+POLAND_LAT = (49.0, 55.0)
+POLAND_LON = (14.0, 24.2)
+
+# the area the map shows, from Wejherowo to Pruszcz Gdanski.
+# SKM trains also go much further (Slupsk, Elblag, Ilawa), those stops stay in the
+# network for the travel times but are not shown on the map
+TRICITY_LAT = (54.20, 54.70)
+TRICITY_LON = (18.15, 18.95)
 
 
 def uid(feed_col, id_col):
@@ -95,7 +100,8 @@ stops = (bronze_stops
                  F.col("stop_lon").cast("double").alias("lon"),
                  F.coalesce(F.col("location_type").cast("int"), F.lit(0)).alias("location_type"),
                  F.when(F.trim("parent_station") != "", uid("feed", "parent_station")).alias("parent_uid"),
-                 "feed", "snapshot_date"))
+                 "feed", "snapshot_date")
+         .withColumn("in_tricity", F.col("lat").between(*TRICITY_LAT) & F.col("lon").between(*TRICITY_LON)))
 
 routes = (spark.table(SCHEMA + ".bronze_routes")
           .select(uid("feed", "route_id").alias("route_uid"),
@@ -139,8 +145,8 @@ trips = spark.table(SCHEMA + ".silver_trips")
 
 checks = {
     "stops without coordinates": stops.where(F.col("lat").isNull() | F.col("lon").isNull()).count(),
-    "stops outside Tricity box": stops.where((F.col("lat") < MIN_LAT) | (F.col("lat") > MAX_LAT)
-                                             | (F.col("lon") < MIN_LON) | (F.col("lon") > MAX_LON)).count(),
+    "stops outside Poland": stops.where(~F.col("lat").between(*POLAND_LAT)
+                                        | ~F.col("lon").between(*POLAND_LON)).count(),
     "duplicate stop ids": stops.count() - stops.select("stop_uid").distinct().count(),
     "stop times with a broken time": stop_times.where(F.col("arrival_sec").isNull() | F.col("departure_sec").isNull()).count(),
     "stop times at an unknown stop": stop_times.join(stops, "stop_uid", "left_anti").count(),
@@ -152,6 +158,8 @@ for name, value in checks.items():
 print()
 print("trips on", chosen)
 trips.groupBy("feed").count().orderBy("feed").show()
+print("stops inside the map area")
+stops.groupBy("feed", "in_tricity").count().orderBy("feed", "in_tricity").show()
 print("stops by type (0 = stop or platform, 1 = station)")
 stops.groupBy("feed", "location_type").count().orderBy("feed", "location_type").show()
 
