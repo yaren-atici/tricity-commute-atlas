@@ -1,6 +1,6 @@
 import { Map, NavigationControl } from "https://cdn.jsdelivr.net/npm/maplibre-gl@6.23.0/dist/maplibre-gl.mjs";
-import { makeBoard, setBoardRow, setOdometer, flipIn, setupReveal, tiltWithMouse } from "./effects.js?v=11";
-import { addNature } from "./nature.js?v=11";
+import { makeBoard, setBoardRow, setOdometer, flipIn, setupReveal, tiltWithMouse } from "./effects.js?v=12";
+import { addNature } from "./nature.js?v=12";
 
 const DATA_URL = "data/travel_times.json";
 const DISTRICTS_URL = "data/districts.json";

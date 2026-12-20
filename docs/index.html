@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net blob:; worker-src blob: https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' data: blob: https://tiles.openfreemap.org; connect-src 'self' https://tiles.openfreemap.org https://cdn.jsdelivr.net; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; worker-src blob: https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' data: blob: https://tiles.openfreemap.org; connect-src 'self' https://tiles.openfreemap.org https://cdn.jsdelivr.net; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Tricity Commute Atlas</title>
@@ -11,7 +11,7 @@
   <meta property="og:description" content="Travel times from every stop in Tricity to the office parks and the beach, from public timetables.">
   <meta property="og:type" content="website">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@6.23.0/dist/maplibre-gl.css">
-  <link rel="stylesheet" href="style.css?v=11">
+  <link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
   <header class="top">
@@ -204,7 +204,7 @@
           <li>Timetables of ZTM Gdańsk (Zarząd Transportu Miejskiego w Gdańsku), <a href="https://ckan.multimediagdansk.pl/dataset/c24aa637-3619-4dc2-a171-a23eec8f2172">Open Gdańsk data portal</a>, licence CC BY. Changed: converted into travel times.</li>
           <li>Timetables of ZKM Gdynia (Zarząd Komunikacji Miejskiej w Gdyni), <a href="https://api.zdiz.gdynia.pl/pt/gtfs.zip">Gdynia open data</a>, licence CC BY. Changed: converted into travel times.</li>
           <li>Timetables of PKP Szybka Kolej Miejska w Trójmieście Sp. z o.o., <a href="https://bip.skm.pkp.pl/otwarte-dane">bip.skm.pkp.pl/otwarte-dane</a>. Changed: converted into travel times.</li>
-          <li>Map: <a href="https://openfreemap.org">OpenFreeMap</a>, map data and district names <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL). Map library: <a href="https://maplibre.org">MapLibre</a>.</li>
+          <li>Map: <a href="https://openfreemap.org">OpenFreeMap</a>, map data and district names <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL). Map library: <a href="https://maplibre.org">MapLibre</a>. 3D trees: <a href="https://threejs.org">three.js</a> (MIT).</li>
         </ul>
         <p class="muted">This is a student portfolio project by Yaren and is not connected to any of the operators. <a href="https://github.com/yaren-atici/tricity-commute-atlas">Source code on GitHub</a>.</p>
       </div>
@@ -220,6 +220,6 @@
   </footer>
 
   <noscript><p class="wrap noscript">The map and the numbers need JavaScript. The data sources and the method are in the section above.</p></noscript>
-  <script type="module" src="app.js?v=11"></script>
+  <script type="module" src="app.js?v=12"></script>
 </body>
 </html>
