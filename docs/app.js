@@ -722,6 +722,8 @@ function startMap() {
     minZoom: 9,
     maxZoom: 17.5,
     maxPitch: 70,
+    // phones with 3x screens draw a lot of pixels for nothing, 2 is sharp enough
+    pixelRatio: Math.min(window.devicePixelRatio || 1, 2),
     attributionControl: { compact: true },
   });
   map.addControl(new NavigationControl({ visualizePitch: true }), "top-right");
@@ -903,6 +905,27 @@ function startMap() {
 
     mapReady = true;
   });
+
+  // the graphics card can drop the map (many tabs, a sleeping laptop). MapLibre rebuilds it,
+  // we just tell the user what is going on
+  map.on("webglcontextlost", () => showMapNote("The map is paused by the browser. It comes back by itself, or reload the page."));
+  map.on("webglcontextrestored", () => showMapNote(""));
+}
+
+function showMapNote(text) {
+  const note = document.getElementById("map-note");
+  note.textContent = text;
+  note.hidden = text === "";
+}
+
+// some old phones and locked down computers can't draw 3D maps at all
+function canDrawMaps() {
+  try {
+    const canvas = document.createElement("canvas");
+    return !!(canvas.getContext("webgl2") || canvas.getContext("webgl"));
+  } catch (err) {
+    return false;
+  }
 }
 
 function setHoverStop(id) {
@@ -1017,7 +1040,7 @@ function firstShow() {
 
 // ---------- actions ----------
 
-function chooseDestination(id) {
+function chooseDestination(id, moveTheCamera = true) {
   if (id === current) return;
   const from = shown;
   current = id;
@@ -1028,7 +1051,7 @@ function chooseDestination(id) {
   drawDistricts();
   if (!mapReady) return;
   refreshMap();
-  moveCamera(id, false);
+  if (moveTheCamera) moveCamera(id, false);
   animateTowers(from, id, 1400);
 }
 
@@ -1063,6 +1086,100 @@ function selectStop(id, flyThere) {
     if (calmMotion) map.jumpTo(target);
     else map.flyTo({ ...target, speed: 1.2 });
   }
+}
+
+// ---------- the tour: scrolling moves the camera ----------
+
+// one camera position per chapter, scrolling goes smoothly from one to the next
+const OVERVIEW = { center: [18.56, 54.45], zoom: 10.1, pitch: 40, bearing: -8 };
+let chapters = [];
+let tourChapter = -1;
+let tourFrame = null;
+
+function cameraFor(chapter) {
+  const dest = chapter.dataset.dest;
+  if (!dest) return OVERVIEW;
+  const cam = CAMERA[dest];
+  return { center: cam.center, zoom: cam.zoom + 0.5, pitch: 56, bearing: cam.bearing };
+}
+
+function mix(a, b, t) {
+  return a + (b - a) * t;
+}
+
+// turn the shorter way round, -170 to 170 is 20 degrees, not 340
+function mixAngle(a, b, t) {
+  let diff = ((b - a + 540) % 360) - 180;
+  return a + diff * t;
+}
+
+function updateTour() {
+  tourFrame = null;
+  if (!mapReady || chapters.length === 0) return;
+  const middle = window.scrollY + window.innerHeight * 0.5;
+  const marks = chapters.map((c) => {
+    const box = c.getBoundingClientRect();
+    return window.scrollY + box.top + box.height / 2;
+  });
+  // only steer the camera while the chapters are on screen
+  const first = chapters[0].getBoundingClientRect();
+  const last = chapters[chapters.length - 1].getBoundingClientRect();
+  if (first.top > window.innerHeight || last.bottom < 0) return;
+
+  let index = 0;
+  let t = 0;
+  if (middle <= marks[0]) {
+    index = 0;
+  } else if (middle >= marks[marks.length - 1]) {
+    index = marks.length - 1;
+  } else {
+    while (middle > marks[index + 1]) index++;
+    t = (middle - marks[index]) / (marks[index + 1] - marks[index]);
+  }
+  const from = cameraFor(chapters[index]);
+  const to = cameraFor(chapters[Math.min(index + 1, chapters.length - 1)]);
+  const k = calmMotion ? Math.round(t) : easeInOut(t);
+  map.jumpTo({
+    center: [mix(from.center[0], to.center[0], k), mix(from.center[1], to.center[1], k)],
+    zoom: mix(from.zoom, to.zoom, k),
+    pitch: mix(from.pitch, to.pitch, k),
+    bearing: mixAngle(from.bearing, to.bearing, k),
+  });
+
+  // the chapter closest to the middle of the screen picks the place
+  const active = t > 0.5 ? Math.min(index + 1, chapters.length - 1) : index;
+  if (active !== tourChapter) {
+    tourChapter = active;
+    chapters.forEach((c, i) => c.classList.toggle("active", i === active));
+    const dest = chapters[active].dataset.dest;
+    if (dest) chooseDestination(dest, false);
+  }
+}
+
+function setupTour() {
+  chapters = [...document.querySelectorAll(".chapter")];
+  window.addEventListener("scroll", () => {
+    if (tourFrame === null) tourFrame = requestAnimationFrame(updateTour);
+  }, { passive: true });
+  window.addEventListener("resize", () => {
+    if (tourFrame === null) tourFrame = requestAnimationFrame(updateTour);
+  });
+}
+
+// live numbers inside the chapter texts
+function drawTourNumbers() {
+  for (const el of document.querySelectorAll("[data-tour-median]")) {
+    const dest = el.dataset.tourMedian;
+    const minutes = Object.values(stops).map((s) => s.times[dest]).filter((m) => m !== undefined);
+    el.textContent = Math.round(median(minutes)) + " min";
+  }
+  for (const el of document.querySelectorAll("[data-tour-fast]")) {
+    const dest = el.dataset.tourFast;
+    const count = Object.values(stops).filter((s) => s.times[dest] !== undefined && s.times[dest] <= 30).length;
+    el.textContent = count.toLocaleString("en-GB");
+  }
+  const total = document.querySelector("[data-tour-stops]");
+  if (total) total.textContent = Object.keys(stops).length.toLocaleString("en-GB");
 }
 
 // ---------- search ----------
@@ -1129,7 +1246,13 @@ async function start() {
   for (const button of document.querySelectorAll("#view-buttons button")) {
     button.addEventListener("click", () => chooseView(button.dataset.view));
   }
-  startMap();
+  const mapsWork = canDrawMaps();
+  if (mapsWork) {
+    startMap();
+  } else {
+    document.querySelector(".map-box").classList.add("no-map");
+    showMapNote("This browser can't draw the 3D map. The board, the numbers and the district table below still work.");
+  }
   try {
     await loadData();
   } catch (err) {
@@ -1142,9 +1265,12 @@ async function start() {
   drawStats();
   drawPlaceInfo();
   setupTable();
+  drawTourNumbers();
   drawDistricts();
   drawPipeline(loaded);
   setupSearch();
+  setupTour();
+  if (!map) return;
   if (mapReady) firstShow();
   else map.once("load", firstShow);
 }

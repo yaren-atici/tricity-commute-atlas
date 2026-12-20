@@ -11,7 +11,7 @@
   <meta property="og:description" content="Travel times from every stop in Tricity to the office parks and the beach, from public timetables.">
   <meta property="og:type" content="website">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@6.23.0/dist/maplibre-gl.css">
-  <link rel="stylesheet" href="style.css?v=9">
+  <link rel="stylesheet" href="style.css?v=10">
 </head>
 <body>
   <header class="top">
@@ -65,6 +65,7 @@
         <div class="map-col">
           <div class="map-box">
             <div id="map" aria-label="Map of Tricity stops"></div>
+            <p class="map-note" id="map-note" role="status" hidden></p>
             <div class="legend" id="legend" aria-hidden="true"></div>
             <div class="view" id="view-buttons" role="radiogroup" aria-label="Map view">
               <button type="button" role="radio" data-view="3d">3D towers</button>
@@ -73,6 +74,35 @@
           </div>
           <p class="map-status" id="map-status" aria-live="polite"></p>
         </div>
+
+        <div class="side">
+        <ol class="tour" aria-label="A short tour, scroll to move the map">
+          <li class="chapter">
+            <p class="chapter-num">Tour 1 / 5</p>
+            <h3>Three cities, one network</h3>
+            <p>Gdańsk, Sopot and Gdynia run into each other along the bay. <span data-tour-stops>2,816</span> stops, three operators, one timetable for the same morning. Keep scrolling and the map flies to each place.</p>
+          </li>
+          <li class="chapter" data-dest="olivia_centre">
+            <p class="chapter-num">Tour 2 / 5</p>
+            <h3>Olivia Centre</h3>
+            <p>The office park next to the SKM line. Half of all stops reach it in <strong data-tour-median="olivia_centre">55 min</strong> or less, <strong data-tour-fast="olivia_centre">331</strong> stops in half an hour.</p>
+          </li>
+          <li class="chapter" data-dest="gdynia_waterfront">
+            <p class="chapter-num">Tour 3 / 5</p>
+            <h3>Gdynia Waterfront</h3>
+            <p>Offices on the harbour at the north end. The towers move to Gdynia: typical time <strong data-tour-median="gdynia_waterfront">57 min</strong>, <strong data-tour-fast="gdynia_waterfront">0</strong> stops within 30 minutes.</p>
+          </li>
+          <li class="chapter" data-dest="sopot_pier">
+            <p class="chapter-num">Tour 4 / 5</p>
+            <h3>Sopot Pier</h3>
+            <p>After work, the beach. Sopot sits in the middle, so both cities can reach it: typical time <strong data-tour-median="sopot_pier">65 min</strong>.</p>
+          </li>
+          <li class="chapter" data-dest="brzezno_pier">
+            <p class="chapter-num">Tour 5 / 5</p>
+            <h3>Brzeźno Pier</h3>
+            <p>The quiet Gdańsk beach. Its pier is a walk away from the trams, so it takes longer: typical time <strong data-tour-median="brzezno_pier">78 min</strong>. Now try your own stop below.</p>
+          </li>
+        </ol>
 
         <aside class="panel" id="panel">
           <div id="panel-empty">
@@ -97,6 +127,7 @@
             <ol class="districts-list" id="districts-list"></ol>
           </div>
         </aside>
+        </div>
       </div>
     </section>
 
@@ -188,6 +219,7 @@
     </div>
   </footer>
 
-  <script type="module" src="app.js?v=9"></script>
+  <noscript><p class="wrap noscript">The map and the numbers need JavaScript. The data sources and the method are in the section above.</p></noscript>
+  <script type="module" src="app.js?v=10"></script>
 </body>
 </html>
