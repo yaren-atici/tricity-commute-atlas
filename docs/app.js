@@ -1,4 +1,5 @@
 import { Map, NavigationControl } from "https://cdn.jsdelivr.net/npm/maplibre-gl@6.23.0/dist/maplibre-gl.mjs";
+import { makeBoard, setBoardRow, setOdometer, flipIn, setupReveal, tiltWithMouse } from "./effects.js?v=6";
 
 const DATA_URL = "data/travel_times.json";
 const DISTRICTS_URL = "data/districts.json";
@@ -21,35 +22,16 @@ const OPERATORS = {
 // minute groups for the colors
 const STEPS = [15, 30, 45, 60, 90, null];
 
-// three color themes, each goes from fast (first) to slow (last)
-const THEMES = {
-  baltic: {
-    label: "Baltic",
-    ramp: ["#0b2545", "#134074", "#1f6f8b", "#3f9ca6", "#9ccbbf", "#ece2c6"],
-    pick: "#e07a2e",
-    hover: "#f2b27a",
-    sea: "#2f8fd0",
-    seaDeep: "#0b6fb0",
-  },
-  sunrise: {
-    label: "Sunrise",
-    ramp: ["#4a0f24", "#7f1d2d", "#b4372d", "#dc6a2f", "#f0a865", "#f6dfbd"],
-    pick: "#0b6fb0",
-    hover: "#8fc1e6",
-    sea: "#3a8fcb",
-    seaDeep: "#0b5f99",
-  },
-  forest: {
-    label: "Forest and sea",
-    ramp: ["#0f2e1d", "#1c4a2e", "#2f6a3e", "#5b8a55", "#9db98a", "#e2e5d4"],
-    pick: "#0b6fb0",
-    hover: "#8fc1e6",
-    sea: "#2f8fd0",
-    seaDeep: "#0b6fb0",
-  },
+// colors from fast (first) to slow (last): deep forest green to light grey, the sea stays blue
+const THEME = {
+  ramp: ["#0f2e1d", "#1c4a2e", "#2f6a3e", "#5b8a55", "#9db98a", "#e2e5d4"],
+  pick: "#0b6fb0",
+  hover: "#8fc1e6",
+  sea: "#2f8fd0",
+  seaDeep: "#0b6fb0",
 };
 
-// the land around the towers, the same for every theme
+// the land around the towers
 const WOOD = "#cfe0c3";
 const PARK = "#d9e7cc";
 const SAND = "#efe2bf";
@@ -93,14 +75,8 @@ let mapReady = false;
 let hoveredStop = null;
 let hoveredCell = null;
 let animation = null;
+let board = null;
 let districts = [];
-let theme = "baltic";
-try {
-  const saved = localStorage.getItem("atlas-theme");
-  if (saved && THEMES[saved]) theme = saved;
-} catch (err) {
-  // storage can be blocked, then we just use the default
-}
 
 // ---------- small helpers ----------
 
@@ -289,40 +265,39 @@ function drawViewButtons() {
   }
 }
 
-// counts up from the old number to the new one
-function countTo(el, target, suffix) {
-  const start = Number(el.dataset.value || 0);
-  el.dataset.value = target;
-  el.classList.remove("skeleton");
-  if (calmMotion || start === target) {
-    el.textContent = target.toLocaleString("en-GB") + suffix;
-    return;
-  }
-  const began = performance.now();
-  function step(now) {
-    const t = Math.min(1, (now - began) / 700);
-    const value = Math.round(start + (target - start) * easeInOut(t));
-    el.textContent = value.toLocaleString("en-GB") + suffix;
-    if (t < 1) requestAnimationFrame(step);
-  }
-  requestAnimationFrame(step);
-}
-
 function drawStats() {
   const minutes = Object.values(stops)
     .map((s) => s.times[current])
     .filter((m) => m !== undefined);
 
-  countTo(document.getElementById("stat-count"), minutes.length, "");
-  countTo(document.getElementById("stat-median"), Math.round(median(minutes)), " min");
-  countTo(document.getElementById("stat-30"), minutes.filter((m) => m <= 30).length, "");
+  setOdometer(document.getElementById("stat-count"), minutes.length.toLocaleString("en-GB"));
+  setOdometer(document.getElementById("stat-median"), Math.round(median(minutes)) + " min");
+  setOdometer(document.getElementById("stat-30"), minutes.filter((m) => m <= 30).length.toLocaleString("en-GB"));
+  drawBoard();
+}
+
+// the departure board at the top: from where, to where, and when to leave
+function drawBoard() {
+  if (!board) return;
+  const minutes = Object.values(stops).map((s) => s.times[current]).filter((m) => m !== undefined);
+  if (selected) {
+    const stop = stops[selected];
+    const mine = stop.times[current];
+    setBoardRow(board, 0, "FROM " + stop.name);
+    setBoardRow(board, 1, "TO " + destName(current));
+    setBoardRow(board, 2, mine === undefined ? "NO CONNECTION" : "LEAVE " + leaveBy(mine) + " ARR 8:30");
+  } else {
+    setBoardRow(board, 0, "FROM ANY STOP");
+    setBoardRow(board, 1, "TO " + destName(current));
+    setBoardRow(board, 2, "MEDIAN " + Math.round(median(minutes)) + " MIN");
+  }
 }
 
 function drawLegend() {
   const legend = document.getElementById("legend");
   let html = '<div class="legend-title">Minutes before 08:30</div><div class="legend-row">';
   let from = 0;
-  const ramp = THEMES[theme].ramp;
+  const ramp = THEME.ramp;
   for (let i = 0; i < STEPS.length; i++) {
     const upTo = STEPS[i];
     const text = upTo === null ? from + "+" : from + "-" + upTo;
@@ -348,9 +323,7 @@ function drawPanel() {
   const stop = stops[selected];
   empty.hidden = true;
   box.hidden = false;
-  box.classList.remove("fade-in");
-  void box.offsetWidth; // restart the fade
-  box.classList.add("fade-in");
+  flipIn(box);
 
   document.getElementById("panel-name").textContent = stop.name;
   document.getElementById("panel-operator").textContent = stop.operator + " stop";
@@ -442,17 +415,10 @@ function drawDistricts() {
   });
 }
 
-function drawThemeButtons() {
-  for (const button of document.querySelectorAll("#theme-buttons button")) {
-    button.setAttribute("aria-checked", button.dataset.theme === theme ? "true" : "false");
-  }
-  document.documentElement.style.setProperty("--pick", THEMES[theme].pick);
-}
-
 // ---------- map ----------
 
 function colorExpression(valueExpr) {
-  const ramp = THEMES[theme].ramp;
+  const ramp = THEME.ramp;
   const expr = ["step", valueExpr, ramp[0]];
   for (let i = 0; i < STEPS.length - 1; i++) {
     expr.push(STEPS[i], ramp[i + 1]);
@@ -473,14 +439,14 @@ function heightExpression(from, to, t) {
 function cellColor(dest) {
   return [
     "case",
-    ["boolean", ["feature-state", "selected"], false], THEMES[theme].pick,
-    ["boolean", ["feature-state", "hover"], false], THEMES[theme].hover,
+    ["boolean", ["feature-state", "selected"], false], THEME.pick,
+    ["boolean", ["feature-state", "hover"], false], THEME.hover,
     colorExpression(["get", "m_" + dest]),
   ];
 }
 
 function paintSea() {
-  const t = THEMES[theme];
+  const t = THEME;
   if (map.getLayer("water")) map.setPaintProperty("water", "fill-color", t.sea);
   if (map.getLayer("waterway")) map.setPaintProperty("waterway", "line-color", t.sea);
   for (const id of ["water_name_point_label", "water_name_line_label", "waterway_line_label"]) {
@@ -578,6 +544,15 @@ function startMap() {
   map.on("load", () => {
     paintSea();
     paintLand();
+    // a pale sky and a light haze, so the far towers fade like on a real coast
+    map.setSky({
+      "sky-color": "#bcd6e6",
+      "horizon-color": "#eef2ee",
+      "fog-color": "#eef2ee",
+      "sky-horizon-blend": 0.7,
+      "horizon-fog-blend": 0.6,
+      "fog-ground-blend": 0.75,
+    });
     addRail();
     addBuildings();
 
@@ -610,7 +585,7 @@ function startMap() {
         ],
         "circle-radius-transition": { duration: 200 },
         "circle-stroke-width": ["case", ["boolean", ["feature-state", "hover"], false], 2, 0.5],
-        "circle-stroke-color": ["case", ["boolean", ["feature-state", "hover"], false], THEMES[theme].pick, "#f6f4ef"],
+        "circle-stroke-color": ["case", ["boolean", ["feature-state", "hover"], false], THEME.pick, "#f6f4ef"],
       },
     });
     map.addLayer({
@@ -623,7 +598,7 @@ function startMap() {
         "circle-radius": ["interpolate", ["linear"], ["zoom"], 9, 6, 15, 11],
         "circle-color": "rgba(0,0,0,0)",
         "circle-stroke-width": 3,
-        "circle-stroke-color": THEMES[theme].pick,
+        "circle-stroke-color": THEME.pick,
       },
     });
 
@@ -671,9 +646,9 @@ function startMap() {
       source: "places",
       paint: {
         "circle-radius": ["case", ["get", "active"], 9, 6],
-        "circle-color": ["case", ["get", "active"], THEMES[theme].seaDeep, "#f6f4ef"],
+        "circle-color": ["case", ["get", "active"], THEME.seaDeep, "#f6f4ef"],
         "circle-stroke-width": 2,
-        "circle-stroke-color": THEMES[theme].seaDeep,
+        "circle-stroke-color": THEME.seaDeep,
         "circle-pitch-alignment": "map",
       },
     });
@@ -870,27 +845,6 @@ function chooseDestination(id) {
   animateTowers(from, id, 1400);
 }
 
-function chooseTheme(name) {
-  if (name === theme) return;
-  theme = name;
-  try {
-    localStorage.setItem("atlas-theme", name);
-  } catch (err) {
-    // not saved, no problem
-  }
-  drawThemeButtons();
-  drawLegend();
-  if (!mapReady) return;
-  const t = THEMES[theme];
-  paintSea();
-  map.setPaintProperty("cells", "fill-extrusion-color", cellColor(current));
-  map.setPaintProperty("stops", "circle-color", colorExpression(["get", "minutes"]));
-  map.setPaintProperty("stops", "circle-stroke-color", ["case", ["boolean", ["feature-state", "hover"], false], t.pick, "#f6f4ef"]);
-  map.setPaintProperty("stop-selected", "circle-stroke-color", t.pick);
-  map.setPaintProperty("places", "circle-color", ["case", ["get", "active"], t.seaDeep, "#f6f4ef"]);
-  map.setPaintProperty("places", "circle-stroke-color", t.seaDeep);
-}
-
 function flyToDistrict(d) {
   const target = { center: [d.lon, d.lat], zoom: 13, pitch: view === "3d" ? 55 : 0 };
   if (calmMotion || !mapReady) {
@@ -912,6 +866,7 @@ function chooseView(v) {
 function selectStop(id, flyThere) {
   selected = id;
   drawPanel();
+  drawBoard();
   if (!mapReady) return;
   refreshMap();
   markSelectedCell();
@@ -979,14 +934,13 @@ function setupSearch() {
 // ---------- start ----------
 
 async function start() {
+  board = makeBoard(document.getElementById("board"), 3, 20);
+  tiltWithMouse(document.getElementById("board"), 8);
+  setupReveal();
   drawLegend();
   drawViewButtons();
-  drawThemeButtons();
   for (const button of document.querySelectorAll("#view-buttons button")) {
     button.addEventListener("click", () => chooseView(button.dataset.view));
-  }
-  for (const button of document.querySelectorAll("#theme-buttons button")) {
-    button.addEventListener("click", () => chooseTheme(button.dataset.theme));
   }
   startMap();
   try {

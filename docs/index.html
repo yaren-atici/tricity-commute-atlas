@@ -11,7 +11,7 @@
   <meta property="og:description" content="Travel times from every stop in Tricity to the office parks and the beach, from public timetables.">
   <meta property="og:type" content="website">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@6.23.0/dist/maplibre-gl.css">
-  <link rel="stylesheet" href="style.css?v=5">
+  <link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
   <header class="top">
@@ -27,8 +27,11 @@
 
   <main class="wrap">
     <section class="intro">
-      <h1>Arrive by 08:30. When do you have to leave?</h1>
-      <p>Pick a place, then click any stop on the map or search for one. The number is how many minutes before 08:30 you have to be at that stop, on a normal weekday, using buses, trams and SKM trains with short walks between stops.</p>
+      <div class="intro-text">
+        <h1>Arrive by 08:30. When do you have to leave?</h1>
+        <p>Pick a place, then click any stop on the map or search for one. The number is how many minutes before 08:30 you have to be at that stop, on a normal weekday, using buses, trams and SKM trains with short walks between stops.</p>
+      </div>
+      <div class="board" id="board" role="img" aria-label="Departure board with the chosen stop, place and time"></div>
     </section>
 
     <section class="controls" aria-label="Destination and search">
@@ -43,23 +46,17 @@
       </div>
     </section>
 
-    <section class="stats" id="stats" aria-live="polite">
+    <section class="stats reveal" id="stats" aria-live="polite">
       <div class="stat"><span class="stat-label">Stops that make it</span><span class="stat-value skeleton" id="stat-count">0000</span></div>
       <div class="stat"><span class="stat-label">Median time</span><span class="stat-value skeleton" id="stat-median">00 min</span></div>
       <div class="stat"><span class="stat-label">Within 30 minutes</span><span class="stat-value skeleton" id="stat-30">0000</span></div>
     </section>
 
-    <div class="theme-row">
-      <span class="theme-label" id="theme-label">Colors</span>
-      <div class="theme" id="theme-buttons" role="radiogroup" aria-labelledby="theme-label">
-        <button type="button" role="radio" data-theme="baltic"><span class="chip chip-baltic" aria-hidden="true"></span>Baltic</button>
-        <button type="button" role="radio" data-theme="sunrise"><span class="chip chip-sunrise" aria-hidden="true"></span>Sunrise</button>
-        <button type="button" role="radio" data-theme="forest"><span class="chip chip-forest" aria-hidden="true"></span>Forest and sea</button>
-      </div>
+    <div class="key-row reveal">
       <span class="map-key"><span class="key-line" aria-hidden="true"></span>Railway <span class="key-ring" aria-hidden="true"></span>SKM station <span class="key-wood" aria-hidden="true"></span>Forest <span class="key-sand" aria-hidden="true"></span>Beach</span>
     </div>
 
-    <section class="layout">
+    <section class="layout reveal">
       <div class="map-col">
         <div class="map-box">
           <div id="map" aria-label="Map of Tricity stops"></div>
@@ -97,7 +94,7 @@
       </aside>
     </section>
 
-    <section class="about" id="data">
+    <section class="about reveal" id="data">
       <h2>How it is made</h2>
       <p>The timetables of the three operators are downloaded as GTFS files and cleaned in Databricks (bronze, silver and gold tables). For each stop the gold step works backwards from 08:30: it goes through every vehicle trip from the latest to the earliest and finds the latest moment you can be at the stop and still arrive in time. Changing vehicles needs 2 minutes, walking between stops is allowed up to 400 m and the last walk to the place up to 1.5 km.</p>
       <p>The minutes include waiting. If the last good tram arrives at 08:05, the 25 minutes before 08:30 are counted too, because that is the time you really have to plan for.</p>
@@ -122,6 +119,6 @@
     </div>
   </footer>
 
-  <script type="module" src="app.js?v=5"></script>
+  <script type="module" src="app.js?v=7"></script>
 </body>
 </html>
