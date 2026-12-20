@@ -1,5 +1,6 @@
 import { Map, NavigationControl } from "https://cdn.jsdelivr.net/npm/maplibre-gl@6.23.0/dist/maplibre-gl.mjs";
-import { makeBoard, setBoardRow, setOdometer, flipIn, setupReveal, tiltWithMouse } from "./effects.js?v=9";
+import { makeBoard, setBoardRow, setOdometer, flipIn, setupReveal, tiltWithMouse } from "./effects.js?v=11";
+import { addNature } from "./nature.js?v=11";
 
 const DATA_URL = "data/travel_times.json";
 const DISTRICTS_URL = "data/districts.json";
@@ -902,6 +903,9 @@ function startMap() {
       drawStatus("");
       map.getCanvas().style.cursor = "";
     });
+
+    // moving sea, foam, sand and trees
+    addNature(map);
 
     mapReady = true;
   });
