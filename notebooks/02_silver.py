@@ -5,6 +5,7 @@
 # MAGIC - ids get the operator name in front (stop 1 in Gdansk and stop 1 in Gdynia are different stops)
 # MAGIC - coordinates become numbers, times become seconds after midnight (GTFS allows 25:10:00 for late trips)
 # MAGIC - only trips that run on one normal weekday are kept, the same day for all three operators
+# MAGIC   (school breaks and holidays are skipped, many school trips don't run then)
 # MAGIC
 # MAGIC Data quality checks run at the end and stop the notebook if something looks wrong.
 
@@ -25,6 +26,20 @@ POLAND_LON = (14.0, 24.2)
 TRICITY_LAT = (54.20, 54.70)
 TRICITY_LON = (18.15, 18.95)
 
+# days that are not a normal working day for schools in Pomorskie (school year 2026/2027,
+# from the calendar of the Ministry of Education). Add the next school year here when it is out
+NOT_NORMAL = [
+    ("2026-12-23", "2027-01-06"),  # winter break, New Year and Epiphany
+    ("2027-02-01", "2027-02-14"),  # winter holidays in Pomorskie
+    ("2027-03-25", "2027-03-30"),  # Easter break
+    ("2027-06-26", "2027-08-31"),  # summer holidays
+]
+
+
+def is_normal_day(day):
+    text = day.isoformat()
+    return not any(start <= text <= end for start, end in NOT_NORMAL)
+
 
 def uid(feed_col, id_col):
     return F.concat_ws(":", F.col(feed_col), F.trim(F.col(id_col)))
@@ -41,7 +56,8 @@ def to_seconds(col_name):
 
 # MAGIC %md
 # MAGIC ## Pick the day
-# MAGIC The first Wednesday after the newest download on which all three operators have trips.
+# MAGIC The first normal Wednesday (no school break or holiday) after the newest download
+# MAGIC on which all three operators have trips.
 
 # COMMAND ----------
 
@@ -70,8 +86,8 @@ def services_on(day):
 newest = max(r.snapshot_date for r in bronze_trips.select("snapshot_date").distinct().collect())
 day = datetime.strptime(newest, "%Y-%m-%d").date() + timedelta(days=1)
 chosen = None
-for _ in range(28):
-    if day.weekday() == 2:
+for _ in range(42):
+    if day.weekday() == 2 and is_normal_day(day):
         # an operator counts only if it has real trips on that day, not just a calendar entry
         running = set(r.feed for r in bronze_trips.join(services_on(day), ["feed", "service_id"])
                       .select("feed").distinct().collect())
@@ -81,7 +97,8 @@ for _ in range(28):
     day = day + timedelta(days=1)
 
 if chosen is None:
-    raise Exception("no Wednesday in the next 4 weeks where all operators run")
+    raise Exception("no normal Wednesday in the next 6 weeks where all operators run, "
+                    "download newer timetables after the break and run again")
 print("service day:", chosen)
 services = services_on(chosen)
 

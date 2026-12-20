@@ -52,13 +52,23 @@ def main():
     if not host or not token:
         print("DATABRICKS_HOST or DATABRICKS_TOKEN is not set")
         sys.exit(1)
+    # the token must never go over plain http
+    if not host.startswith("https://"):
+        print("DATABRICKS_HOST has to start with https://")
+        sys.exit(1)
 
     today = date.today().isoformat()
     failed = False
 
     for name, url in FEEDS.items():
         print("Downloading", name)
-        data = download(url)
+        try:
+            data = download(url)
+        except Exception as error:
+            # one operator being down should not stop the others
+            print("  download failed:", error)
+            failed = True
+            continue
         problem = check_gtfs(data)
         if problem:
             print("  skipped:", problem)
