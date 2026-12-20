@@ -76,6 +76,7 @@ let hoveredStop = null;
 let hoveredCell = null;
 let animation = null;
 let board = null;
+let loaded = null;
 let districts = [];
 
 // ---------- small helpers ----------
@@ -144,6 +145,7 @@ async function loadData() {
 
   document.getElementById("service-day").textContent = "Wednesday " + data.service_day;
   document.getElementById("downloaded").textContent = data.downloaded;
+  loaded = data;
   buildCells();
 
   try {
@@ -372,22 +374,33 @@ function drawPlaceInfo() {
     : "";
 }
 
-// districts with the shortest typical time (median of their stops)
-function drawDistricts() {
+// median time per district for the chosen place (districts with fewer than 3 stops are left out)
+function districtStats() {
   const byName = {};
   for (const stop of Object.values(stops)) {
     const minutes = stop.times[current];
     if (!stop.district || minutes === undefined) continue;
     const key = stop.district.city + " " + stop.district.name;
-    if (!byName[key]) byName[key] = { district: stop.district, minutes: [] };
-    byName[key].minutes.push(minutes);
+    if (!byName[key]) byName[key] = { key: key, district: stop.district, minutes: [], fastest: stop };
+    const item = byName[key];
+    item.minutes.push(minutes);
+    if (minutes < item.fastest.times[current]) item.fastest = stop;
   }
-  const ranked = Object.values(byName)
-    .filter((d) => d.minutes.length >= 3) // too few stops says nothing
-    .map((d) => ({ district: d.district, median: median(d.minutes), count: d.minutes.length }))
-    .sort((a, b) => a.median - b.median)
-    .slice(0, 5);
+  return Object.values(byName)
+    .filter((d) => d.minutes.length >= 3)
+    .map((d) => ({
+      key: d.key,
+      district: d.district,
+      median: median(d.minutes),
+      best: d.fastest.times[current],
+      fastest: d.fastest,
+      count: d.minutes.length,
+    }));
+}
 
+// the top 5 in the side panel
+function drawDistricts() {
+  const ranked = districtStats().sort((a, b) => a.median - b.median).slice(0, 5);
   document.getElementById("districts-dest").textContent = destName(current);
   const list = document.getElementById("districts-list");
   list.innerHTML = "";
@@ -413,6 +426,140 @@ function drawDistricts() {
     li.appendChild(button);
     list.appendChild(li);
   });
+  drawTable();
+}
+
+// ---------- the sortable table of all districts ----------
+
+const table = { key: "median", up: true, filter: "", all: false };
+const SHORT_TABLE = 12;
+
+const SORTERS = {
+  name: (a, b) => a.district.name.localeCompare(b.district.name, "pl"),
+  city: (a, b) => a.district.city.localeCompare(b.district.city, "pl") || a.district.name.localeCompare(b.district.name, "pl"),
+  count: (a, b) => a.count - b.count,
+  median: (a, b) => a.median - b.median,
+  best: (a, b) => a.best - b.best,
+};
+
+function sortedRows() {
+  const query = plain(table.filter.trim());
+  const rows = districtStats().filter((d) => !query || plain(d.district.name + " " + d.district.city).includes(query));
+  rows.sort(SORTERS[table.key]);
+  if (!table.up) rows.reverse();
+  return rows;
+}
+
+function makeRow(item, longest) {
+  const tr = document.createElement("tr");
+  tr.dataset.key = item.key;
+  // a unique name lets the browser slide the row to its new place when sorting
+  tr.style.viewTransitionName = "row-" + item.key.replace(/[^a-zA-Z0-9]/g, "") + "-" + item.district.lon.toFixed(3).replace(".", "");
+
+  const name = document.createElement("th");
+  name.scope = "row";
+  const go = document.createElement("button");
+  go.type = "button";
+  go.className = "row-link";
+  go.textContent = item.district.name;
+  go.addEventListener("click", () => {
+    document.getElementById("map").scrollIntoView({ behavior: calmMotion ? "auto" : "smooth", block: "center" });
+    flyToDistrict(item.district);
+  });
+  name.appendChild(go);
+
+  const city = document.createElement("td");
+  city.textContent = item.district.city;
+  const count = document.createElement("td");
+  count.className = "num";
+  count.textContent = item.count;
+  const best = document.createElement("td");
+  best.className = "num";
+  best.textContent = Math.round(item.best) + " min";
+  best.title = "Fastest stop: " + item.fastest.name;
+
+  const med = document.createElement("td");
+  med.className = "num bar-cell";
+  const line = document.createElement("div");
+  line.className = "bar-line";
+  const track = document.createElement("span");
+  track.className = "bar-track";
+  const bar = document.createElement("span");
+  bar.className = "bar";
+  bar.style.width = Math.max(4, (item.median / longest) * 100) + "%";
+  track.appendChild(bar);
+  const value = document.createElement("span");
+  value.className = "bar-value";
+  value.textContent = Math.round(item.median) + " min";
+  line.append(track, value);
+  med.appendChild(line);
+
+  tr.append(name, city, count, best, med);
+  return tr;
+}
+
+function drawTable() {
+  const body = document.getElementById("district-rows");
+  if (!body) return;
+  const rows = sortedRows();
+  const longest = Math.max(1, ...districtStats().map((d) => d.median));
+  document.getElementById("table-dest").textContent = destName(current);
+
+  const shown = table.all || table.filter ? rows : rows.slice(0, SHORT_TABLE);
+  const update = () => {
+    body.innerHTML = "";
+    for (const item of shown) body.appendChild(makeRow(item, longest));
+    document.getElementById("table-empty").hidden = rows.length > 0;
+    const more = document.getElementById("table-more");
+    more.hidden = table.all || table.filter || rows.length <= SHORT_TABLE;
+    more.textContent = "Show all " + rows.length + " districts";
+  };
+  // slide the rows into their new order where the browser can do it
+  if (!calmMotion && document.startViewTransition && body.children.length) {
+    document.startViewTransition(update);
+  } else {
+    update();
+  }
+
+  for (const th of document.querySelectorAll("#district-table thead th")) {
+    if (th.dataset.sort === table.key) th.setAttribute("aria-sort", table.up ? "ascending" : "descending");
+    else th.removeAttribute("aria-sort");
+  }
+  document.getElementById("table-status").textContent =
+    rows.length + " districts, sorted by " + document.querySelector('[data-sort="' + table.key + '"] button').textContent.trim() + (table.up ? ", low to high" : ", high to low");
+}
+
+function setupTable() {
+  for (const th of document.querySelectorAll("#district-table thead th[data-sort]")) {
+    th.querySelector("button").addEventListener("click", () => {
+      const key = th.dataset.sort;
+      if (table.key === key) table.up = !table.up;
+      else {
+        table.key = key;
+        table.up = true;
+      }
+      drawTable();
+    });
+  }
+  document.getElementById("table-more").addEventListener("click", () => {
+    table.all = true;
+    drawTable();
+  });
+  document.getElementById("table-filter").addEventListener("input", (e) => {
+    table.filter = e.target.value;
+    drawTable();
+  });
+}
+
+// the pipeline numbers at the bottom come from the data file
+function drawPipeline(data) {
+  const rows = data.stops.length;
+  const stopsShown = Object.keys(stops).length;
+  document.getElementById("pipe-rows").textContent = rows.toLocaleString("en-GB");
+  document.getElementById("pipe-stops").textContent = stopsShown.toLocaleString("en-GB");
+  document.getElementById("pipe-districts").textContent = districts.length;
+  const day = new Date(data.service_day + "T12:00:00");
+  document.getElementById("pipe-day").textContent = day.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
 }
 
 // ---------- map ----------
@@ -455,6 +602,36 @@ function paintSea() {
       map.setPaintProperty(id, "text-halo-color", t.seaDeep);
     }
   }
+}
+
+// warm paper land, white streets with a soft edge, quiet labels
+function paintCity() {
+  const paint = (id, prop, value) => {
+    if (map.getLayer(id)) map.setPaintProperty(id, prop, value);
+  };
+  paint("background", "background-color", "#f1eee6");
+  paint("landuse_residential", "fill-color", "#ebe7dc");
+  paint("building", "fill-color", "#e2ddd0");
+  paint("highway_path", "line-color", "#e3ddcf");
+  paint("highway_minor", "line-color", "#ffffff");
+  paint("highway_major_casing", "line-color", "#d9d2c3");
+  paint("highway_major_inner", "line-color", "#ffffff");
+  paint("highway_major_subtle", "line-color", "#ddd6c7");
+  paint("highway_motorway_casing", "line-color", "#cfc3a8");
+  paint("highway_motorway_inner", "line-color", "#fbf6ea");
+  paint("highway_motorway_subtle", "line-color", "#d8cfbb");
+  paint("highway_motorway_bridge_casing", "line-color", "#cfc3a8");
+  paint("highway_motorway_bridge_inner", "line-color", "#fbf6ea");
+  for (const id of ["highway-name-minor", "highway-name-major", "highway-name-path"]) {
+    paint(id, "text-color", "#7a7466");
+    paint(id, "text-halo-color", "#f1eee6");
+  }
+  // our own district names and rail lines replace these
+  for (const id of ["label_other", "railway", "railway_dashline", "railway_transit", "railway_transit_dashline", "railway_service", "railway_service_dashline"]) {
+    if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", "none");
+  }
+  // soft light from the north west, so the towers get a light and a dark side
+  map.setLight({ anchor: "map", position: [1.4, 300, 45], color: "#ffffff", intensity: 0.38 });
 }
 
 // forests green, parks a lighter green, beaches sand, so the shape of the city shows
@@ -515,12 +692,13 @@ function addBuildings() {
     type: "fill-extrusion",
     source: "openmaptiles",
     "source-layer": "building",
-    minzoom: 14,
+    minzoom: 13,
     paint: {
-      "fill-extrusion-color": "#e3dfd5",
-      "fill-extrusion-height": ["coalesce", ["get", "render_height"], 8],
+      "fill-extrusion-color": "#e6e0d2",
+      "fill-extrusion-height": ["interpolate", ["linear"], ["zoom"], 13, 0, 14.5, ["coalesce", ["get", "render_height"], 8]],
       "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
-      "fill-extrusion-opacity": ["interpolate", ["linear"], ["zoom"], 14, 0, 15, 0.85],
+      "fill-extrusion-opacity": 0.9,
+      "fill-extrusion-vertical-gradient": true,
     },
   });
 }
@@ -543,6 +721,7 @@ function startMap() {
 
   map.on("load", () => {
     paintSea();
+    paintCity();
     paintLand();
     // a pale sky and a light haze, so the far towers fade like on a real coast
     map.setSky({
@@ -954,7 +1133,9 @@ async function start() {
   drawButtons();
   drawStats();
   drawPlaceInfo();
+  setupTable();
   drawDistricts();
+  drawPipeline(loaded);
   setupSearch();
   if (mapReady) firstShow();
   else map.once("load", firstShow);

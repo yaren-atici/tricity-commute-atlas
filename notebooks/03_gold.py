@@ -146,12 +146,39 @@ gold.write.mode("overwrite").option("overwriteSchema", True).saveAsTable(SCHEMA 
 # COMMAND ----------
 
 gold = spark.table(SCHEMA + ".gold_travel_times")
+tricity_stops = stops[stops.in_tricity == True]
+
+# straight line from each stop to its destination, nothing in the city goes faster than 90 km/h door to door
+dest_points = {d[0]: (d[3], d[4]) for d in DESTINATIONS}
+impossible = 0
+for row in gold.select("lat", "lon", "destination_id", "minutes").collect():
+    lat, lon = dest_points[row.destination_id]
+    km = distance_m(row.lat, row.lon, lat, lon) / 1000
+    if row.minutes > 0 and km / (row.minutes / 60) > 90:
+        impossible += 1
+
+# a stop right next to the place has to be quick
+far_from_close = 0
+for dest_id, (lat, lon) in dest_points.items():
+    nearest = min(tricity_stops.itertuples(), key=lambda r: distance_m(r.lat, r.lon, lat, lon))
+    found = gold.where((F.col("stop_uid") == nearest.stop_uid) & (F.col("destination_id") == dest_id)).collect()
+    if not found or found[0].minutes > 20:
+        far_from_close += 1
+
+reached = gold.groupBy("destination_id").count().collect()
+low_coverage = sum(1 for r in reached if r["count"] < 0.9 * len(tricity_stops))
+
 checks = {
     "negative travel times": gold.where(F.col("minutes") < 0).count(),
+    "times longer than the window": gold.where(F.col("minutes") > (ARRIVE_BY - EARLIEST) / 60).count(),
     "destinations with no stops": len(DESTINATIONS) - gold.select("destination_id").distinct().count(),
+    "places under 90% of the stops": low_coverage,
+    "places whose closest stop is slow": far_from_close,
+    "faster than 90 km/h door to door": impossible,
+    "duplicate rows": gold.count() - gold.select("stop_uid", "destination_id").distinct().count(),
 }
 for name, value in checks.items():
-    print(name.ljust(28), value)
+    print(name.ljust(34), value)
 problems = [name for name, value in checks.items() if value > 0]
 if problems:
     raise Exception("gold checks failed: " + ", ".join(problems))
@@ -169,6 +196,8 @@ export = {
     "destinations": [{"id": d[0], "name": d[1], "kind": d[2], "lat": d[3], "lon": d[4]} for d in DESTINATIONS],
     "stops": [r.asDict() for r in gold.select("stop_uid", "stop_name", "lat", "lon", "destination_id", "minutes").collect()],
 }
+if len(export["stops"]) != gold.count():
+    raise Exception("export lost rows")
 dbutils.fs.mkdirs(EXPORT)
 with open(EXPORT + "/travel_times.json", "w") as f:
     json.dump(export, f)

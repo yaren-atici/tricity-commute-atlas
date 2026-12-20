@@ -141,21 +141,54 @@ spark.createDataFrame([(str(chosen),)], "service_day string") \
 
 # COMMAND ----------
 
+from pyspark.sql.window import Window
+
 stops = spark.table(SCHEMA + ".silver_stops")
 stop_times = spark.table(SCHEMA + ".silver_stop_times")
 trips = spark.table(SCHEMA + ".silver_trips")
+routes = spark.table(SCHEMA + ".silver_routes")
+
+# every stop of a trip next to the stop that comes after it
+w = Window.partitionBy("trip_uid").orderBy("stop_sequence")
+legs = (stop_times
+        .withColumn("next_stop", F.lead("stop_uid").over(w))
+        .withColumn("next_arrival", F.lead("arrival_sec").over(w))
+        .where(F.col("next_stop").isNotNull())
+        .join(stops.select(F.col("stop_uid"), F.col("lat").alias("lat1"), F.col("lon").alias("lon1")), "stop_uid")
+        .join(stops.select(F.col("stop_uid").alias("next_stop"), F.col("lat").alias("lat2"), F.col("lon").alias("lon2")), "next_stop")
+        .withColumn("km", F.sqrt(F.pow((F.col("lat2") - F.col("lat1")) * 111.32, 2)
+                                 + F.pow((F.col("lon2") - F.col("lon1")) * 111.32 * F.cos(F.radians("lat1")), 2)))
+        .withColumn("seconds", F.col("next_arrival") - F.col("departure_sec")))
+
+stops_per_trip = stop_times.groupBy("trip_uid").count()
 
 checks = {
     "stops without coordinates": stops.where(F.col("lat").isNull() | F.col("lon").isNull()).count(),
     "stops outside Poland": stops.where(~F.col("lat").between(*POLAND_LAT)
                                         | ~F.col("lon").between(*POLAND_LON)).count(),
     "duplicate stop ids": stops.count() - stops.select("stop_uid").distinct().count(),
+    "duplicate trip ids": trips.count() - trips.select("trip_uid").distinct().count(),
+    "trips with an unknown route": trips.join(routes, "route_uid", "left_anti").count(),
+    "trips with less than 2 stops": trips.join(stops_per_trip, "trip_uid", "left")
+                                         .where(F.coalesce(F.col("count"), F.lit(0)) < 2).count(),
     "stop times with a broken time": stop_times.where(F.col("arrival_sec").isNull() | F.col("departure_sec").isNull()).count(),
+    "stop times with a broken sequence": stop_times.where(F.col("stop_sequence").isNull()).count(),
+    "same stop number twice in a trip": stop_times.count() - stop_times.select("trip_uid", "stop_sequence").distinct().count(),
+    "times after 48:00": stop_times.where((F.col("arrival_sec") > 48 * 3600) | (F.col("departure_sec") > 48 * 3600)).count(),
     "stop times at an unknown stop": stop_times.join(stops, "stop_uid", "left_anti").count(),
     "departures before arrivals": stop_times.where(F.col("departure_sec") < F.col("arrival_sec")).count(),
+    # the next stop can not be reached before leaving the one before it
+    "trips that go back in time": legs.where(F.col("seconds") < 0).count(),
 }
 for name, value in checks.items():
-    print(name.ljust(32), value)
+    print(name.ljust(34), value)
+
+# warnings only: timetables round to whole minutes, so a short hop can look very fast.
+# a lot of these would mean wrong coordinates
+too_fast = legs.where((F.col("seconds") > 0) & (F.col("km") / (F.col("seconds") / 3600) > 160))
+print()
+print("warning, hops faster than 160 km/h:", too_fast.count(), "of", legs.count())
+too_fast.select("trip_uid", "stop_uid", "next_stop", F.round("km", 2).alias("km"), "seconds").show(5, truncate=False)
 
 print()
 print("trips on", chosen)

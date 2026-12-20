@@ -11,30 +11,32 @@
   <meta property="og:description" content="Travel times from every stop in Tricity to the office parks and the beach, from public timetables.">
   <meta property="og:type" content="website">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@6.23.0/dist/maplibre-gl.css">
-  <link rel="stylesheet" href="style.css?v=7">
+  <link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
   <header class="top">
     <div class="wrap top-row">
-      <a class="brand" href="./">Tricity Commute Atlas</a>
-      <nav class="nav">
-        <a href="#data">Data</a>
-        <a href="terms.html">Terms</a>
-        <a href="privacy.html">Privacy</a>
+      <a class="brand" href="./">Tricity Commute Atlas <span class="brand-by">by Yaren</span></a>
+      <nav class="nav" aria-label="Sections">
+        <a href="#map-section">Map</a>
+        <a href="#districts-section">Districts</a>
+        <a href="#data">How it is made</a>
       </nav>
     </div>
+    <div class="progress" aria-hidden="true"></div>
   </header>
 
-  <main class="wrap">
-    <section class="intro">
-      <div class="intro-text">
+  <main>
+    <section class="hero wrap">
+      <div class="hero-text">
+        <p class="eyebrow"><span class="eyebrow-num">01</span>The question</p>
         <h1>Arrive by 08:30. When do you have to leave?</h1>
-        <p>Pick a place, then click any stop on the map or search for one. The number is how many minutes before 08:30 you have to be at that stop, on a normal weekday, using buses, trams and SKM trains with short walks between stops.</p>
+        <p class="lead">Every stop in Gdańsk, Gdynia and Sopot, timed against the real timetables of buses, trams and SKM trains. Pick a place, then a stop, and the board tells you when to walk out of the door.</p>
       </div>
       <div class="board" id="board" role="img" aria-label="Departure board with the chosen stop, place and time"></div>
     </section>
 
-    <section class="controls" aria-label="Destination and search">
+    <section class="controls wrap" aria-label="Destination and search">
       <div class="dest-box">
         <div class="dest" role="radiogroup" aria-label="Destination" id="dest-buttons"></div>
         <p class="place-info"><span id="place-fact"></span> <span id="place-station" class="muted"></span></p>
@@ -46,68 +48,135 @@
       </div>
     </section>
 
-    <section class="stats reveal" id="stats" aria-live="polite">
+    <section class="stats wrap reveal" id="stats" aria-live="polite">
       <div class="stat"><span class="stat-label">Stops that make it</span><span class="stat-value skeleton" id="stat-count">0000</span></div>
       <div class="stat"><span class="stat-label">Median time</span><span class="stat-value skeleton" id="stat-median">00 min</span></div>
       <div class="stat"><span class="stat-label">Within 30 minutes</span><span class="stat-value skeleton" id="stat-30">0000</span></div>
     </section>
 
-    <div class="key-row reveal">
-      <span class="map-key"><span class="key-line" aria-hidden="true"></span>Railway <span class="key-ring" aria-hidden="true"></span>SKM station <span class="key-wood" aria-hidden="true"></span>Forest <span class="key-sand" aria-hidden="true"></span>Beach</span>
-    </div>
-
-    <section class="layout reveal">
-      <div class="map-col">
-        <div class="map-box">
-          <div id="map" aria-label="Map of Tricity stops"></div>
-          <div class="legend" id="legend" aria-hidden="true"></div>
-          <div class="view" id="view-buttons" role="radiogroup" aria-label="Map view">
-            <button type="button" role="radio" data-view="3d">3D towers</button>
-            <button type="button" role="radio" data-view="stops">Stops</button>
-          </div>
-        </div>
-        <p class="map-status" id="map-status" aria-live="polite"></p>
+    <section class="map-section wrap reveal" id="map-section" aria-labelledby="map-title">
+      <div class="section-head">
+        <p class="eyebrow"><span class="eyebrow-num">02</span>The map</p>
+        <h2 id="map-title">Taller towers, shorter trips</h2>
+        <span class="map-key"><span class="key-line" aria-hidden="true"></span>Railway <span class="key-ring" aria-hidden="true"></span>SKM station <span class="key-wood" aria-hidden="true"></span>Forest <span class="key-sand" aria-hidden="true"></span>Beach</span>
       </div>
 
-      <aside class="panel" id="panel">
-        <div id="panel-empty">
-          <p class="panel-hint">No stop selected yet.</p>
-          <p class="muted">Click a tower or a stop on the map, or use the search. Drag with the right mouse button to turn the map.</p>
+      <div class="layout">
+        <div class="map-col">
+          <div class="map-box">
+            <div id="map" aria-label="Map of Tricity stops"></div>
+            <div class="legend" id="legend" aria-hidden="true"></div>
+            <div class="view" id="view-buttons" role="radiogroup" aria-label="Map view">
+              <button type="button" role="radio" data-view="3d">3D towers</button>
+              <button type="button" role="radio" data-view="stops">Stops</button>
+            </div>
+          </div>
+          <p class="map-status" id="map-status" aria-live="polite"></p>
         </div>
-        <div id="panel-stop" hidden>
-          <p class="muted" id="panel-operator"></p>
-          <h2 id="panel-name"></h2>
-          <p class="leave">Leave the stop by <strong id="panel-leave"></strong> to reach <span id="panel-dest"></span> at 08:30.</p>
-          <table class="times">
-            <caption>From this stop, arriving by 08:30</caption>
-            <thead><tr><th scope="col">Place</th><th scope="col">Minutes</th><th scope="col">Leave by</th></tr></thead>
-            <tbody id="panel-table"></tbody>
-          </table>
-        </div>
-        <p class="error" id="load-error" hidden>The travel times could not be loaded. Please reload the page.</p>
 
-        <div class="districts">
-          <h3>Fastest districts to <span id="districts-dest">Olivia Centre</span></h3>
-          <p class="muted small">Typical time from the stops in each district. Click one to fly there.</p>
-          <ol class="districts-list" id="districts-list"></ol>
-        </div>
-      </aside>
+        <aside class="panel" id="panel">
+          <div id="panel-empty">
+            <p class="panel-hint">No stop selected yet.</p>
+            <p class="muted">Click a tower or a stop on the map, or use the search. Drag with the right mouse button to turn the map.</p>
+          </div>
+          <div id="panel-stop" hidden>
+            <p class="muted" id="panel-operator"></p>
+            <h3 class="panel-title" id="panel-name"></h3>
+            <p class="leave">Leave the stop by <strong id="panel-leave"></strong> to reach <span id="panel-dest"></span> at 08:30.</p>
+            <table class="times">
+              <caption>From this stop, arriving by 08:30</caption>
+              <thead><tr><th scope="col">Place</th><th scope="col">Minutes</th><th scope="col">Leave by</th></tr></thead>
+              <tbody id="panel-table"></tbody>
+            </table>
+          </div>
+          <p class="error" id="load-error" hidden>The travel times could not be loaded. Please reload the page.</p>
+
+          <div class="districts">
+            <h3>Fastest districts to <span id="districts-dest">Olivia Centre</span></h3>
+            <p class="muted small">Typical time from the stops in each district. Click one to fly there.</p>
+            <ol class="districts-list" id="districts-list"></ol>
+          </div>
+        </aside>
+      </div>
     </section>
 
-    <section class="about reveal" id="data">
-      <h2>How it is made</h2>
-      <p>The timetables of the three operators are downloaded as GTFS files and cleaned in Databricks (bronze, silver and gold tables). For each stop the gold step works backwards from 08:30: it goes through every vehicle trip from the latest to the earliest and finds the latest moment you can be at the stop and still arrive in time. Changing vehicles needs 2 minutes, walking between stops is allowed up to 400 m and the last walk to the place up to 1.5 km.</p>
-      <p>The minutes include waiting. If the last good tram arrives at 08:05, the 25 minutes before 08:30 are counted too, because that is the time you really have to plan for.</p>
-      <p>Timetable of <span id="service-day">one weekday</span>, downloaded on <span id="downloaded">the date shown here after loading</span>. Delays, roadworks and holiday timetables are not included, so please check the operators before you travel.</p>
+    <section class="table-section wrap reveal" id="districts-section" aria-labelledby="table-title">
+      <div class="section-head">
+        <p class="eyebrow"><span class="eyebrow-num">03</span>Every district</p>
+        <h2 id="table-title">All districts to <span id="table-dest">Olivia Centre</span></h2>
+        <div class="table-tools">
+          <label for="table-filter">Filter</label>
+          <input id="table-filter" type="search" autocomplete="off" placeholder="District or city">
+        </div>
+      </div>
+      <p class="muted small">Sort by any column. The bar shows the typical time, the median of all stops in the district. Click a name to see it on the map.</p>
+      <div class="table-wrap">
+        <table class="district-table" id="district-table">
+          <thead>
+            <tr>
+              <th scope="col" data-sort="name"><button type="button">District</button></th>
+              <th scope="col" data-sort="city"><button type="button">City</button></th>
+              <th scope="col" data-sort="count" class="num"><button type="button">Stops</button></th>
+              <th scope="col" data-sort="best" class="num"><button type="button">Fastest stop</button></th>
+              <th scope="col" data-sort="median" class="num"><button type="button">Typical time</button></th>
+            </tr>
+          </thead>
+          <tbody id="district-rows"></tbody>
+        </table>
+        <p class="muted" id="table-empty" hidden>No district matches that name.</p>
+      </div>
+      <button type="button" class="more" id="table-more" hidden>Show all districts</button>
+      <p class="sr-only" role="status" id="table-status"></p>
+    </section>
 
-      <h3>Data sources</h3>
-      <ul class="sources">
-        <li>Timetables of ZTM Gdańsk (Zarząd Transportu Miejskiego w Gdańsku), <a href="https://ckan.multimediagdansk.pl/dataset/c24aa637-3619-4dc2-a171-a23eec8f2172">Open Gdańsk data portal</a>, licence CC BY. Changed: converted into travel times.</li>
-        <li>Timetables of ZKM Gdynia (Zarząd Komunikacji Miejskiej w Gdyni), <a href="https://api.zdiz.gdynia.pl/pt/gtfs.zip">Gdynia open data</a>, licence CC BY. Changed: converted into travel times.</li>
-        <li>Timetables of PKP Szybka Kolej Miejska w Trójmieście Sp. z o.o., <a href="https://bip.skm.pkp.pl/otwarte-dane">bip.skm.pkp.pl/otwarte-dane</a>. Changed: converted into travel times.</li>
-        <li>Map: <a href="https://openfreemap.org">OpenFreeMap</a>, map data and district names <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL). Map library: <a href="https://maplibre.org">MapLibre</a>.</li>
-      </ul>
-      <p class="muted">This is a student portfolio project by Yaren and is not connected to any of the operators. <a href="https://github.com/yaren-atici/tricity-commute-atlas">Source code on GitHub</a>.</p>
+    <section class="pipeline-section wrap reveal" id="data" aria-labelledby="pipe-title">
+      <div class="section-head">
+        <p class="eyebrow"><span class="eyebrow-num">04</span>How it is made</p>
+        <h2 id="pipe-title">From three timetables to one answer</h2>
+      </div>
+
+      <ol class="pipeline">
+        <li>
+          <span class="pipe-step">Raw</span>
+          <span class="pipe-big">3</span>
+          <span class="pipe-text">GTFS timetables from ZTM Gdańsk, ZKM Gdynia and SKM, uploaded by a manual GitHub Action</span>
+        </li>
+        <li>
+          <span class="pipe-step">Bronze</span>
+          <span class="pipe-big">7</span>
+          <span class="pipe-text">tables at most per operator, loaded as they are into Delta tables in Databricks</span>
+        </li>
+        <li>
+          <span class="pipe-step">Silver</span>
+          <span class="pipe-big" id="pipe-day">one day</span>
+          <span class="pipe-text">one weekday for all three operators, cleaned and checked by 13 data quality rules</span>
+        </li>
+        <li>
+          <span class="pipe-step">Gold</span>
+          <span class="pipe-big" id="pipe-rows">0</span>
+          <span class="pipe-text">travel times from <span id="pipe-stops">0</span> stops, counted backwards from 08:30</span>
+        </li>
+        <li>
+          <span class="pipe-step">This page</span>
+          <span class="pipe-big" id="pipe-districts">0</span>
+          <span class="pipe-text">districts from OpenStreetMap, a static site on GitHub Pages</span>
+        </li>
+      </ol>
+
+      <div class="about">
+        <p>The gold step works backwards from 08:30: it goes through every vehicle trip from the latest to the earliest and finds the latest moment you can be at the stop and still arrive in time. Changing vehicles needs 2 minutes, walking between stops is allowed up to 400 m and the last walk to the place up to 1.5 km.</p>
+        <p>The minutes include waiting. If the last good tram arrives at 08:05, the 25 minutes before 08:30 are counted too, because that is the time you really have to plan for.</p>
+        <p>Timetable of <span id="service-day">one weekday</span>, downloaded on <span id="downloaded">the date shown here after loading</span>. Delays, roadworks and holiday timetables are not included, so please check the operators before you travel.</p>
+
+        <h3>Data sources</h3>
+        <ul class="sources">
+          <li>Timetables of ZTM Gdańsk (Zarząd Transportu Miejskiego w Gdańsku), <a href="https://ckan.multimediagdansk.pl/dataset/c24aa637-3619-4dc2-a171-a23eec8f2172">Open Gdańsk data portal</a>, licence CC BY. Changed: converted into travel times.</li>
+          <li>Timetables of ZKM Gdynia (Zarząd Komunikacji Miejskiej w Gdyni), <a href="https://api.zdiz.gdynia.pl/pt/gtfs.zip">Gdynia open data</a>, licence CC BY. Changed: converted into travel times.</li>
+          <li>Timetables of PKP Szybka Kolej Miejska w Trójmieście Sp. z o.o., <a href="https://bip.skm.pkp.pl/otwarte-dane">bip.skm.pkp.pl/otwarte-dane</a>. Changed: converted into travel times.</li>
+          <li>Map: <a href="https://openfreemap.org">OpenFreeMap</a>, map data and district names <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL). Map library: <a href="https://maplibre.org">MapLibre</a>.</li>
+        </ul>
+        <p class="muted">This is a student portfolio project by Yaren and is not connected to any of the operators. <a href="https://github.com/yaren-atici/tricity-commute-atlas">Source code on GitHub</a>.</p>
+      </div>
     </section>
   </main>
 
@@ -119,6 +188,6 @@
     </div>
   </footer>
 
-  <script type="module" src="app.js?v=7"></script>
+  <script type="module" src="app.js?v=8"></script>
 </body>
 </html>

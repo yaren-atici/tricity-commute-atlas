@@ -181,7 +181,8 @@ export function setupReveal() {
         }
       }
     },
-    { threshold: 0.15 }
+    // starts when the top of the section is 15% above the bottom of the screen, works for very tall sections too
+    { threshold: 0, rootMargin: "0px 0px -15% 0px" }
   );
   for (const item of items) observer.observe(item);
 }
