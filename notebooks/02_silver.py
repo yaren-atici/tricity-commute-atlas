@@ -16,6 +16,7 @@ from datetime import date, datetime, timedelta
 from pyspark.sql import functions as F
 
 SCHEMA = "workspace.commute_atlas"
+spark.sql("DROP TABLE IF EXISTS " + SCHEMA + ".silver_service_day")
 
 # a stop outside Poland means a broken coordinate (for example 0, 0)
 POLAND_LAT = (49.0, 55.0)
@@ -145,7 +146,6 @@ stop_times = (spark.table(SCHEMA + ".bronze_stop_times")
 
 # COMMAND ----------
 
-spark.sql("DROP TABLE IF EXISTS " + SCHEMA + ".silver_service_day")
 stops.write.mode("overwrite").option("overwriteSchema", True).saveAsTable(SCHEMA + ".silver_stops")
 routes.write.mode("overwrite").option("overwriteSchema", True).saveAsTable(SCHEMA + ".silver_routes")
 trips.write.mode("overwrite").option("overwriteSchema", True).saveAsTable(SCHEMA + ".silver_trips")
