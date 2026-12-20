@@ -1,6 +1,6 @@
 import { Map, NavigationControl } from "https://cdn.jsdelivr.net/npm/maplibre-gl@6.23.0/dist/maplibre-gl.mjs";
-import { makeBoard, setBoardRow, setOdometer, flipIn, setupReveal, tiltWithMouse } from "./effects.js?v=12";
-import { addNature } from "./nature.js?v=12";
+import { makeBoard, setBoardRow, setOdometer, flipIn, setupReveal, tiltWithMouse } from "./effects.js?v=13";
+import { addNature } from "./nature.js?v=13";
 
 const DATA_URL = "data/travel_times.json";
 const DISTRICTS_URL = "data/districts.json";
@@ -246,7 +246,11 @@ function destinationsAsGeoJSON() {
 
 function drawButtons() {
   const box = document.getElementById("dest-buttons");
+  const pill = box.querySelector(".pill") || document.createElement("span");
+  pill.className = "pill";
+  pill.setAttribute("aria-hidden", "true");
   box.innerHTML = "";
+  box.appendChild(pill);
   for (const d of destinations) {
     const button = document.createElement("button");
     button.type = "button";
@@ -259,6 +263,23 @@ function drawButtons() {
     button.appendChild(kind);
     button.addEventListener("click", () => chooseDestination(d.id));
     box.appendChild(button);
+  }
+  movePill();
+}
+
+function movePill() {
+  const box = document.getElementById("dest-buttons");
+  const pill = box.querySelector(".pill");
+  const on = box.querySelector('[aria-checked="true"]');
+  if (!pill || !on) return;
+  const first = pill.style.width === "";
+  if (first || calmMotion) pill.style.transition = "none";
+  pill.style.width = on.offsetWidth + "px";
+  pill.style.height = on.offsetHeight + "px";
+  pill.style.transform = "translate(" + on.offsetLeft + "px, " + on.offsetTop + "px)";
+  if (first || calmMotion) {
+    void pill.offsetWidth;
+    pill.style.transition = "";
   }
 }
 
@@ -1244,6 +1265,8 @@ function setupSearch() {
 async function start() {
   board = makeBoard(document.getElementById("board"), 3, 20);
   tiltWithMouse(document.getElementById("board"), 8);
+  window.addEventListener("resize", movePill);
+  if (document.fonts) document.fonts.ready.then(movePill);
   setupReveal();
   drawLegend();
   drawViewButtons();

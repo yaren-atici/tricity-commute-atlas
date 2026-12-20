@@ -136,7 +136,8 @@ a:hover { color: var(--sea); }
   padding-bottom: var(--s4);
 }
 .dest-box { display: flex; flex-direction: column; gap: 12px; max-width: 780px; }
-.dest { display: flex; flex-wrap: wrap; gap: var(--s1); }
+.dest { position: relative; display: flex; flex-wrap: wrap; gap: var(--s1); }
+.pill { position: absolute; left: 0; top: 0; background: var(--ink); border-radius: var(--radius); transition: transform 350ms var(--ease), width 350ms var(--ease), height 350ms var(--ease); }
 .dest button {
   font: inherit;
   font-size: 15px;
@@ -144,13 +145,14 @@ a:hover { color: var(--sea); }
   padding: 10px var(--s2);
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  background: var(--paper);
+  position: relative;
+  background: transparent;
   color: var(--ink);
   cursor: pointer;
-  transition: background-color 200ms var(--ease), color 200ms var(--ease), border-color 200ms var(--ease);
+  transition: color 300ms var(--ease), border-color 300ms var(--ease);
 }
 .dest button:hover { border-color: var(--ink-3); }
-.dest button[aria-checked="true"] { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+.dest button[aria-checked="true"] { border-color: var(--ink); color: var(--paper); }
 .dest .kind { color: var(--ink-3); margin-left: 6px; font-size: 13px; }
 .dest button[aria-checked="true"] .kind { color: var(--line); }
 .place-info { margin: 0; font-size: 15px; color: var(--ink); min-height: 24px; }
@@ -274,12 +276,11 @@ a:hover { color: var(--sea); }
   display: flex;
   flex-direction: column;
   justify-content: center;
-  padding: var(--s3) 0 var(--s3) var(--s3);
-  border-left: 2px solid var(--line);
+  padding: var(--s3) 0;
   opacity: 0.38;
-  transition: opacity 400ms var(--ease), border-color 400ms var(--ease);
+  transition: opacity 400ms var(--ease);
 }
-.chapter.active { opacity: 1; border-left-color: var(--sea); }
+.chapter.active { opacity: 1; }
 .chapter:first-child { min-height: 52svh; justify-content: flex-start; padding-top: 0; }
 .chapter-num { margin: 0 0 var(--s1); font-size: 13px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--sea); font-variant-numeric: tabular-nums slashed-zero; }
 .chapter h3 { font-size: 26px; line-height: 1.2; margin: 0 0 12px; font-weight: 600; }
@@ -345,11 +346,11 @@ a:hover { color: var(--sea); }
 /* ---------- sortable district table ---------- */
 .table-section { margin-bottom: var(--s12); }
 .table-tools { width: 280px; max-width: 100%; }
-.table-wrap { margin-top: var(--s2); overflow-x: auto; border-top: 1px solid var(--ink); }
+.table-wrap { margin-top: var(--s2); border-top: 1px solid var(--ink); }
 .district-table { width: 100%; border-collapse: collapse; font-size: 15px; }
 .district-table th, .district-table td { padding: 12px var(--s2) 12px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
 .district-table .num { text-align: right; }
-.district-table thead th { font-size: 13px; font-weight: 600; color: var(--ink-2); white-space: nowrap; }
+.district-table thead th { position: sticky; top: 61px; z-index: 2; background: var(--paper); box-shadow: inset 0 -1px 0 var(--line); font-size: 13px; font-weight: 600; color: var(--ink-2); white-space: nowrap; }
 .district-table thead th button {
   font: inherit;
   color: inherit;
@@ -553,7 +554,7 @@ a:hover { color: var(--sea); }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .skeleton { animation: none; }
-  .dest button, .view button, .district-table tbody tr, .bar, .chapter { transition: none; }
+  .dest button, .view button, .district-table tbody tr, .bar, .chapter, .pill { transition: none; }
   .progress { animation: none; }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
@@ -603,4 +604,21 @@ a:hover { color: var(--sea); }
   .district-table th:nth-child(2), .district-table td:nth-child(2), .district-table th:nth-child(4), .district-table td:nth-child(4) { display: none; }
   .bar-cell { min-width: 0; width: 50%; }
   .bar-value { width: 56px; }
+  .table-wrap { overflow-x: auto; }
+  .district-table thead th { position: static; }
 }
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .hero-text { animation: hero-out linear both; animation-timeline: view(); animation-range: exit 0% exit 100%; }
+    .board-wrap { animation: board-out linear both; animation-timeline: view(); animation-range: exit 0% exit 100%; }
+    .district-table tbody tr { animation: row-focus linear both; animation-timeline: view(); }
+    .bar { transform-origin: left; animation: bar-grow linear both; animation-timeline: view(); animation-range: entry 0% cover 40%; }
+    .bar-value { animation: value-in linear both; animation-timeline: view(); animation-range: entry 20% cover 40%; }
+  }
+}
+@keyframes hero-out { to { opacity: 0.3; transform: translateY(-40px); } }
+@keyframes board-out { to { opacity: 0.35; transform: perspective(900px) rotateX(20deg) translateY(-24px); } }
+@keyframes row-focus { 0%, 100% { opacity: 0.5; } 25%, 75% { opacity: 1; } }
+@keyframes bar-grow { from { transform: scaleX(0); } }
+@keyframes value-in { from { opacity: 0; transform: translateY(6px); } }
