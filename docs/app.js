@@ -1,5 +1,5 @@
 import { Map, NavigationControl } from "https://cdn.jsdelivr.net/npm/maplibre-gl@6.23.0/dist/maplibre-gl.mjs";
-import { makeBoard, setBoardRow, setOdometer, flipIn, setupReveal, tiltWithMouse } from "./effects.js?v=6";
+import { makeBoard, setBoardRow, setOdometer, flipIn, setupReveal, tiltWithMouse } from "./effects.js?v=9";
 
 const DATA_URL = "data/travel_times.json";
 const DISTRICTS_URL = "data/districts.json";
@@ -282,13 +282,17 @@ function drawStats() {
 function drawBoard() {
   if (!board) return;
   const minutes = Object.values(stops).map((s) => s.times[current]).filter((m) => m !== undefined);
+  const el = document.getElementById("board");
   if (selected) {
     const stop = stops[selected];
     const mine = stop.times[current];
+    el.setAttribute("aria-label", "From " + stop.name + " to " + destName(current) + ": " +
+      (mine === undefined ? "no connection" : "leave at " + leaveBy(mine) + ", arrive at 08:30"));
     setBoardRow(board, 0, "FROM " + stop.name);
     setBoardRow(board, 1, "TO " + destName(current));
     setBoardRow(board, 2, mine === undefined ? "NO CONNECTION" : "LEAVE " + leaveBy(mine) + " ARR 8:30");
   } else {
+    el.setAttribute("aria-label", "To " + destName(current) + ", typical time " + Math.round(median(minutes)) + " minutes");
     setBoardRow(board, 0, "FROM ANY STOP");
     setBoardRow(board, 1, "TO " + destName(current));
     setBoardRow(board, 2, "MEDIAN " + Math.round(median(minutes)) + " MIN");
@@ -426,7 +430,7 @@ function drawDistricts() {
     li.appendChild(button);
     list.appendChild(li);
   });
-  drawTable();
+  drawTable(true);
 }
 
 // ---------- the sortable table of all districts ----------
@@ -498,7 +502,7 @@ function makeRow(item, longest) {
   return tr;
 }
 
-function drawTable() {
+function drawTable(animate) {
   const body = document.getElementById("district-rows");
   if (!body) return;
   const rows = sortedRows();
@@ -515,8 +519,11 @@ function drawTable() {
     more.textContent = "Show all " + rows.length + " districts";
   };
   // slide the rows into their new order where the browser can do it
-  if (!calmMotion && document.startViewTransition && body.children.length) {
-    document.startViewTransition(update);
+  if (animate && !calmMotion && document.startViewTransition && body.children.length) {
+    const move = document.startViewTransition(update);
+    // a new click while one is running skips the old one, that is fine
+    move.finished.catch(() => {});
+    move.ready.catch(() => {});
   } else {
     update();
   }
@@ -538,16 +545,16 @@ function setupTable() {
         table.key = key;
         table.up = true;
       }
-      drawTable();
+      drawTable(true);
     });
   }
   document.getElementById("table-more").addEventListener("click", () => {
     table.all = true;
-    drawTable();
+    drawTable(false);
   });
   document.getElementById("table-filter").addEventListener("input", (e) => {
     table.filter = e.target.value;
-    drawTable();
+    drawTable(false);
   });
 }
 
@@ -971,6 +978,7 @@ function showView() {
 
 function refreshMap() {
   if (!mapReady) return;
+  map.removeFeatureState({ source: "stops" });
   map.getSource("stops").setData(stopsAsGeoJSON());
   map.getSource("places").setData(destinationsAsGeoJSON());
   map.setFilter("stop-selected", ["==", ["get", "id"], selected || ""]);

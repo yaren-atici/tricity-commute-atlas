@@ -46,29 +46,35 @@ async function flipOnce(cell, next) {
   setChar(cell.querySelector(".flap-leaf-front"), old);
   setChar(cell.querySelector(".flap-leaf-back"), next);
   leaf.style.visibility = "visible";
-  await leaf.animate(
+  cell.running = leaf.animate(
     [{ transform: "rotateX(0deg)" }, { transform: "rotateX(-180deg)" }],
     { duration: 120, easing: "cubic-bezier(.45,.05,.55,.95)" }
   ).finished;
+  await cell.running;
+  cell.running = null;
   leaf.style.visibility = "hidden";
   setChar(bottom, next);
   cell.dataset.char = next;
 }
 
 async function flipTo(cell, target, delay) {
-  if (cell.dataset.char === target) return;
+  // if the board changes again before this one is done, only the newest text counts
+  cell.goal = target;
   if (calm) {
     showChar(cell, target);
     return;
   }
   await wait(delay);
+  if (cell.running) await cell.running;
+  if (cell.goal !== target || cell.dataset.char === target) return;
   // a few letters on the way, like a real board, then the right one
   const steps = 2 + Math.floor(Math.random() * 4);
   for (let i = 0; i < steps; i++) {
+    if (cell.goal !== target) return;
     const random = FLAP_CHARS[Math.floor(Math.random() * FLAP_CHARS.length)];
     await flipOnce(cell, random);
   }
-  await flipOnce(cell, target);
+  if (cell.goal === target) await flipOnce(cell, target);
 }
 
 export function makeBoard(el, rows, width) {
@@ -111,11 +117,13 @@ export function setBoardRow(board, index, text) {
 
 export function setOdometer(el, text) {
   el.classList.remove("skeleton");
-  el.setAttribute("aria-label", text);
   const old = el.dataset.text || "";
   // rebuild when the shape changes (for example 331 -> 2,808)
   if (old.length !== text.length || el.querySelector(".odo") === null) {
     el.innerHTML = "";
+    const spoken = document.createElement("span");
+    spoken.className = "sr-only";
+    el.appendChild(spoken);
     for (const ch of text) {
       if (/[0-9]/.test(ch)) {
         const col = document.createElement("span");
@@ -140,8 +148,10 @@ export function setOdometer(el, text) {
     // start from zero so the first time also rolls
     void el.offsetWidth;
   }
+  el.querySelector(".sr-only").textContent = text;
   let i = 0;
   for (const child of el.children) {
+    if (child.classList.contains("sr-only")) continue;
     const ch = text[i];
     if (child.classList.contains("odo")) {
       child.firstChild.style.transform = "translateY(calc(-" + Number(ch) + " * 1.1em))";
