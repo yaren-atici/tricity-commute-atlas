@@ -13,6 +13,7 @@
 
 import json
 import math
+from datetime import datetime
 from pyspark.sql import functions as F
 from pyspark.sql.window import Window
 
@@ -53,8 +54,22 @@ def walk_seconds(metres):
 
 # COMMAND ----------
 
+if not spark.catalog.tableExists(SCHEMA + ".silver_service_day"):
+    raise Exception("silver did not pass its checks, run 02 again first")
+service_day = spark.table(SCHEMA + ".silver_service_day").first().service_day
+
 stops = spark.table(SCHEMA + ".silver_stops").select("stop_uid", "stop_name", "lat", "lon", "in_tricity", "feed").toPandas()
 print(len(stops), "stops")
+
+same_stop = set()
+kept = {}
+for row in stops[stops.in_tricity == True].sort_values("stop_uid").itertuples():
+    twin = [k for k in kept.get(row.stop_name, []) if distance_m(row.lat, row.lon, k.lat, k.lon) < 10]
+    if twin:
+        same_stop.add(row.stop_uid)
+    else:
+        kept.setdefault(row.stop_name, []).append(row)
+print(len(same_stop), "stops are in two timetables, they are shown once")
 
 # connections: from one stop of a trip to the next one
 w = Window.partitionBy("trip_uid").orderBy("stop_sequence")
@@ -125,7 +140,7 @@ for dest_id, dest_name, kind, lat, lon in DESTINATIONS:
     need = latest_times(lat, lon)
     reached = 0
     for row in stops.itertuples():
-        if not row.in_tricity or row.stop_uid not in need:
+        if not row.in_tricity or row.stop_uid in same_stop or row.stop_uid not in need:
             continue
         reached += 1
         rows.append((row.stop_uid, row.stop_name, float(row.lat), float(row.lon), row.feed,
@@ -146,40 +161,67 @@ gold.write.mode("overwrite").option("overwriteSchema", True).saveAsTable(SCHEMA 
 # COMMAND ----------
 
 gold = spark.table(SCHEMA + ".gold_travel_times")
-tricity_stops = stops[stops.in_tricity == True]
+tricity_stops = stops[(stops.in_tricity == True) & ~stops.stop_uid.isin(same_stop)]
 
 # straight line from each stop to its destination, nothing in the city goes faster than 90 km/h door to door
 dest_points = {d[0]: (d[3], d[4]) for d in DESTINATIONS}
-impossible = 0
-for row in gold.select("lat", "lon", "destination_id", "minutes").collect():
+impossible = []
+for row in gold.select("stop_name", "lat", "lon", "destination_id", "minutes").collect():
     lat, lon = dest_points[row.destination_id]
     km = distance_m(row.lat, row.lon, lat, lon) / 1000
     if row.minutes > 0 and km / (row.minutes / 60) > 90:
-        impossible += 1
+        impossible.append((row.stop_name, row.destination_id, row.minutes, round(km, 1)))
 
 # a stop right next to the place has to be quick
-far_from_close = 0
+far_from_close = []
 for dest_id, (lat, lon) in dest_points.items():
     nearest = min(tricity_stops.itertuples(), key=lambda r: distance_m(r.lat, r.lon, lat, lon))
     found = gold.where((F.col("stop_uid") == nearest.stop_uid) & (F.col("destination_id") == dest_id)).collect()
     if not found or found[0].minutes > 20:
-        far_from_close += 1
+        far_from_close.append((dest_id, nearest.stop_name))
 
 reached = gold.groupBy("destination_id").count().collect()
-low_coverage = sum(1 for r in reached if r["count"] < 0.9 * len(tricity_stops))
+low_coverage = [(r.destination_id, r["count"]) for r in reached if r["count"] < 0.9 * len(tricity_stops)]
+missing = [d[0] for d in DESTINATIONS if d[0] not in [r.destination_id for r in reached]]
 
-checks = {
-    "negative travel times": gold.where(F.col("minutes") < 0).count(),
-    "times longer than the window": gold.where(F.col("minutes") > (ARRIVE_BY - EARLIEST) / 60).count(),
-    "destinations with no stops": len(DESTINATIONS) - gold.select("destination_id").distinct().count(),
+examples = {
+    "negative travel times": gold.where(F.col("minutes") < 0).select("stop_name", "destination_id", "minutes").take(5),
+    "times longer than the window": gold.where(F.col("minutes") > (ARRIVE_BY - EARLIEST) / 60)
+                                        .select("stop_name", "destination_id", "minutes").take(5),
+    "destinations with no stops": missing,
     "places under 90% of the stops": low_coverage,
     "places whose closest stop is slow": far_from_close,
     "faster than 90 km/h door to door": impossible,
+    "duplicate rows": gold.groupBy("stop_uid", "destination_id").count().where(F.col("count") > 1).take(5),
+    "same stop shown twice": gold.groupBy("destination_id", "stop_name", F.round("lat", 4), F.round("lon", 4))
+                                 .count().where(F.col("count") > 1).take(5),
+}
+checks = {
+    "negative travel times": gold.where(F.col("minutes") < 0).count(),
+    "times longer than the window": gold.where(F.col("minutes") > (ARRIVE_BY - EARLIEST) / 60).count(),
+    "destinations with no stops": len(missing),
+    "places under 90% of the stops": len(low_coverage),
+    "places whose closest stop is slow": len(far_from_close),
+    "faster than 90 km/h door to door": len(impossible),
     "duplicate rows": gold.count() - gold.select("stop_uid", "destination_id").distinct().count(),
+    "same stop shown twice": gold.groupBy("destination_id", "stop_name", F.round("lat", 4), F.round("lon", 4))
+                                .count().where(F.col("count") > 1).count(),
 }
 for name, value in checks.items():
     print(name.ljust(34), value)
+
+run_at = datetime.now()
+results = [(run_at, service_day, "gold", name, int(value)) for name, value in checks.items()]
+results += [(run_at, service_day, "gold", "stops to " + r.destination_id, int(r["count"])) for r in reached]
+spark.createDataFrame(results, "run_at timestamp, service_day string, layer string, name string, value long") \
+    .write.mode("append").saveAsTable(SCHEMA + ".dq_history")
+
 problems = [name for name, value in checks.items() if value > 0]
+for name in problems:
+    print()
+    print("examples for:", name)
+    for example in examples[name][:5]:
+        print("  ", example)
 if problems:
     raise Exception("gold checks failed: " + ", ".join(problems))
 
@@ -187,7 +229,6 @@ gold.groupBy("destination").agg(F.count("*").alias("stops"),
                                 F.round(F.percentile_approx("minutes", 0.5), 1).alias("median_min"),
                                 F.max("minutes").alias("max_min")).orderBy("destination").show(truncate=False)
 
-service_day = spark.table(SCHEMA + ".silver_service_day").first().service_day
 snapshot = spark.table(SCHEMA + ".silver_stops").agg(F.max("snapshot_date")).first()[0]
 export = {
     "service_day": service_day,

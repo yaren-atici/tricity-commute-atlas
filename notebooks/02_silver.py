@@ -8,6 +8,7 @@
 # MAGIC   (school breaks and holidays are skipped, many school trips don't run then)
 # MAGIC
 # MAGIC Data quality checks run at the end and stop the notebook if something looks wrong.
+# MAGIC Gold only runs after they pass, and every result is saved in `dq_history`.
 
 # COMMAND ----------
 
@@ -144,12 +145,11 @@ stop_times = (spark.table(SCHEMA + ".bronze_stop_times")
 
 # COMMAND ----------
 
+spark.sql("DROP TABLE IF EXISTS " + SCHEMA + ".silver_service_day")
 stops.write.mode("overwrite").option("overwriteSchema", True).saveAsTable(SCHEMA + ".silver_stops")
 routes.write.mode("overwrite").option("overwriteSchema", True).saveAsTable(SCHEMA + ".silver_routes")
 trips.write.mode("overwrite").option("overwriteSchema", True).saveAsTable(SCHEMA + ".silver_trips")
 stop_times.write.mode("overwrite").option("overwriteSchema", True).saveAsTable(SCHEMA + ".silver_stop_times")
-spark.createDataFrame([(str(chosen),)], "service_day string") \
-    .write.mode("overwrite").saveAsTable(SCHEMA + ".silver_service_day")
 
 # COMMAND ----------
 
@@ -179,24 +179,24 @@ legs = (stop_times
 
 stops_per_trip = stop_times.groupBy("trip_uid").count()
 
-checks = {
-    "stops without coordinates": stops.where(F.col("lat").isNull() | F.col("lon").isNull()).count(),
-    "stops outside Poland": stops.where(~F.col("lat").between(*POLAND_LAT)
-                                        | ~F.col("lon").between(*POLAND_LON)).count(),
-    "duplicate stop ids": stops.count() - stops.select("stop_uid").distinct().count(),
-    "duplicate trip ids": trips.count() - trips.select("trip_uid").distinct().count(),
-    "trips with an unknown route": trips.join(routes, "route_uid", "left_anti").count(),
+bad_rows = {
+    "stops without coordinates": stops.where(F.col("lat").isNull() | F.col("lon").isNull()),
+    "stops outside Poland": stops.where(~F.col("lat").between(*POLAND_LAT) | ~F.col("lon").between(*POLAND_LON)),
+    "duplicate stop ids": stops.groupBy("stop_uid").count().where(F.col("count") > 1),
+    "duplicate trip ids": trips.groupBy("trip_uid").count().where(F.col("count") > 1),
+    "trips with an unknown route": trips.join(routes, "route_uid", "left_anti"),
     "trips with less than 2 stops": trips.join(stops_per_trip, "trip_uid", "left")
-                                         .where(F.coalesce(F.col("count"), F.lit(0)) < 2).count(),
-    "stop times with a broken time": stop_times.where(F.col("arrival_sec").isNull() | F.col("departure_sec").isNull()).count(),
-    "stop times with a broken sequence": stop_times.where(F.col("stop_sequence").isNull()).count(),
-    "same stop number twice in a trip": stop_times.count() - stop_times.select("trip_uid", "stop_sequence").distinct().count(),
-    "times after 48:00": stop_times.where((F.col("arrival_sec") > 48 * 3600) | (F.col("departure_sec") > 48 * 3600)).count(),
-    "stop times at an unknown stop": stop_times.join(stops, "stop_uid", "left_anti").count(),
-    "departures before arrivals": stop_times.where(F.col("departure_sec") < F.col("arrival_sec")).count(),
+                                         .where(F.coalesce(F.col("count"), F.lit(0)) < 2),
+    "stop times with a broken time": stop_times.where(F.col("arrival_sec").isNull() | F.col("departure_sec").isNull()),
+    "stop times with a broken sequence": stop_times.where(F.col("stop_sequence").isNull()),
+    "same stop number twice in a trip": stop_times.groupBy("trip_uid", "stop_sequence").count().where(F.col("count") > 1),
+    "times after 48:00": stop_times.where((F.col("arrival_sec") > 48 * 3600) | (F.col("departure_sec") > 48 * 3600)),
+    "stop times at an unknown stop": stop_times.join(stops, "stop_uid", "left_anti"),
+    "departures before arrivals": stop_times.where(F.col("departure_sec") < F.col("arrival_sec")),
     # the next stop can not be reached before leaving the one before it
-    "trips that go back in time": legs.where(F.col("seconds") < 0).count(),
+    "trips that go back in time": legs.where(F.col("seconds") < 0),
 }
+checks = {name: df.count() for name, df in bad_rows.items()}
 for name, value in checks.items():
     print(name.ljust(34), value)
 
@@ -215,6 +215,33 @@ stops.groupBy("feed", "in_tricity").count().orderBy("feed", "in_tricity").show()
 print("stops by type (0 = stop or platform, 1 = station)")
 stops.groupBy("feed", "location_type").count().orderBy("feed", "location_type").show()
 
+trip_counts = {r.feed: r["count"] for r in trips.groupBy("feed").count().collect()}
+history = SCHEMA + ".dq_history"
+fewer_trips = []
+if spark.catalog.tableExists(history):
+    last_run = spark.table(history).where(F.col("layer") == "silver").agg(F.max("run_at")).first()[0]
+    before = {r.name: r.value for r in spark.table(history).where(F.col("run_at") == last_run).collect()}
+    for feed, count in trip_counts.items():
+        old = before.get("trips " + feed)
+        if old and count < 0.7 * old:
+            fewer_trips.append(feed + " " + str(old) + " -> " + str(count))
+if fewer_trips:
+    print("warning, a lot fewer trips than last time:", ", ".join(fewer_trips))
+
+run_at = datetime.now()
+results = [(run_at, str(chosen), "silver", name, int(value)) for name, value in checks.items()]
+results += [(run_at, str(chosen), "silver", "trips " + feed, int(count)) for feed, count in trip_counts.items()]
+spark.createDataFrame(results, "run_at timestamp, service_day string, layer string, name string, value long") \
+    .write.mode("append").saveAsTable(history)
+
 problems = [name for name, value in checks.items() if value > 0]
+for name in problems:
+    print()
+    print("examples for:", name)
+    bad_rows[name].show(5, truncate=False)
 if problems:
     raise Exception("data quality checks failed: " + ", ".join(problems))
+
+spark.createDataFrame([(str(chosen),)], "service_day string") \
+    .write.mode("overwrite").saveAsTable(SCHEMA + ".silver_service_day")
+print("checks passed, gold can run")

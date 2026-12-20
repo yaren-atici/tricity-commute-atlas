@@ -43,6 +43,10 @@ for feed in FEEDS:
     folder, snapshot_date = unzip(feed, newest_zip(feed))
     print(feed, snapshot_date, sorted(os.listdir(folder)))
 
+    frequencies = folder + "/frequencies.txt"
+    if os.path.exists(frequencies) and len(open(frequencies).readlines()) > 1:
+        raise Exception(feed + " uses frequencies.txt, those trips would be lost")
+
     for table in TABLES:
         path = folder + "/" + table + ".txt"
         if not os.path.exists(path):
